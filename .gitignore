@@ -1,0 +1,20 @@
+# User-supplied or generated game data must never enter version control.
+*.z64
+*.n64
+*.v64
+*.rom
+*.bin
+*.elf
+*.map
+*.o
+*.a
+*.lib
+*.exe
+
+/build/
+/generated/
+/upstream/
+/roms/
+/.vs/
+/.vscode/
+
