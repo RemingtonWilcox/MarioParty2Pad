@@ -1,6 +1,8 @@
 #include <cstdio>
 
 #include "recomp.h"
+#include "librecomp/game.hpp"
+#include "librecomp/overlays.hpp"
 #include "ultramodern/ultramodern.hpp"
 
 extern "C" void osEPiWriteIo_recomp(uint8_t*, recomp_context* ctx) {
@@ -11,6 +13,11 @@ extern "C" void osEPiWriteIo_recomp(uint8_t*, recomp_context* ctx) {
 
 extern "C" void osLeoDiskInit_recomp(uint8_t*, recomp_context* ctx) {
     // The retail USA cartridge does not require the 64DD.
+    ctx->r2 = 0;
+}
+
+extern "C" void func_800827C0(uint8_t*, recomp_context* ctx) {
+    // Mario Party's low-level PI probe returns 1 only when a 64DD is attached.
     ctx->r2 = 0;
 }
 
@@ -61,5 +68,19 @@ extern "C" void setjmp_recomp(uint8_t* rdram, recomp_context* ctx) {
     MEM_W(0x50, buffer) = ctx->f_odd[(29 - 1) * 2];
     MEM_W(0x54, buffer) = ctx->f30.u32l;
     MEM_W(0x58, buffer) = ctx->f_odd[(31 - 1) * 2];
+    ctx->r2 = 0;
+}
+
+extern "C" void HuRomDmaCodeRead(uint8_t* rdram, recomp_context* ctx) {
+    const uint32_t rom_address = static_cast<uint32_t>(ctx->r4);
+    const int32_t ram_address = static_cast<int32_t>(ctx->r5);
+    const uint32_t size = static_cast<uint32_t>(ctx->r6);
+
+    recomp::do_rom_read(
+        rdram,
+        ctx->r5,
+        0x10000000U | rom_address,
+        size);
+    load_overlays(rom_address, ram_address, size);
     ctx->r2 = 0;
 }

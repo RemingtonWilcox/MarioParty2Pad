@@ -1,0 +1,13 @@
+diff --git a/src/symbol_lists.cpp b/src/symbol_lists.cpp
+index 9c8f27d..661fc82 100644
+--- a/src/symbol_lists.cpp
++++ b/src/symbol_lists.cpp
+@@ -515,7 +515,7 @@ const std::unordered_set<std::string> N64Recomp::ignored_funcs {
+     "__ull_to_f",
+     // Setjmp/longjmp for mario party
+     "setjmp",
+-    "longjmp"
++    "longjmp",
+     // 64-bit functions for banjo
+     "func_8025C29C",
+     "func_8025C240",

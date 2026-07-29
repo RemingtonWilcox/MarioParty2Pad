@@ -13,6 +13,8 @@
 #include "librecomp/game.hpp"
 #include "funcs.h"
 
+#include <DbgHelp.h>
+
 #include "../runtime/register_overlays.hpp"
 
 namespace {
@@ -40,6 +42,7 @@ std::atomic_uint64_t rsp_task_count = 0;
 std::atomic_uint64_t game_thread_count = 0;
 
 LONG WINAPI report_unhandled_exception(EXCEPTION_POINTERS* exception) {
+    const HANDLE process = GetCurrentProcess();
     const auto module_base =
         reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     const auto instruction =
@@ -49,6 +52,30 @@ LONG WINAPI report_unhandled_exception(EXCEPTION_POINTERS* exception) {
         "[probe] Unhandled Windows exception 0x%08lX at executable RVA 0x%llX.\n",
         exception->ExceptionRecord->ExceptionCode,
         static_cast<unsigned long long>(instruction - module_base));
+
+    alignas(SYMBOL_INFO) char symbol_buffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME]{};
+    auto* symbol = reinterpret_cast<SYMBOL_INFO*>(symbol_buffer);
+    symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+    symbol->MaxNameLen = MAX_SYM_NAME;
+    DWORD64 displacement = 0;
+    if (SymFromAddr(process, instruction, &displacement, symbol)) {
+        std::fprintf(
+            stderr,
+            "[probe] Faulting symbol: %s+0x%llX.\n",
+            symbol->Name,
+            static_cast<unsigned long long>(displacement));
+    }
+
+    IMAGEHLP_LINE64 line{};
+    line.SizeOfStruct = sizeof(line);
+    DWORD line_displacement = 0;
+    if (SymGetLineFromAddr64(process, instruction, &line_displacement, &line)) {
+        std::fprintf(
+            stderr,
+            "[probe] Source: %s:%lu.\n",
+            line.FileName,
+            line.LineNumber);
+    }
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -290,6 +317,8 @@ const char* rom_error_message(recomp::RomValidationError error) {
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     std::setvbuf(stderr, nullptr, _IONBF, 0);
+    SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
+    SymInitialize(GetCurrentProcess(), nullptr, TRUE);
     SetUnhandledExceptionFilter(report_unhandled_exception);
     std::puts("[probe] MarioPartyPad process entered main.");
 

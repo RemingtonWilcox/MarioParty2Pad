@@ -18,7 +18,8 @@ compile the same game code ahead-of-time for arm64 iPadOS.
 - [x] Produce Mario Party recompiled C and overlay metadata.
 - [x] Compile the generated game code into a native Windows static library.
 - [x] Reach native execution with a diagnostic Windows runtime shell.
-- [ ] Submit and render the first Mario Party display list.
+- [x] Submit the first Mario Party display lists and RSP tasks.
+- [ ] Render the first Mario Party frame in a desktop window.
 - [ ] Add the iPadOS app shell, Metal renderer, Files import, audio, and input.
 - [ ] Build a ROM-free unsigned `.ipa` and validate it on physical hardware.
 
@@ -72,9 +73,10 @@ The verified outputs are `build/Release/MarioPartyRecompiledCode.lib` and
 ```
 
 The probe validates and privately copies the ROM, starts the recompiled game,
-and reports runtime milestones. Its renderer intentionally discards display
-lists, so this executable is an engineering harness rather than a playable
-build.
+and reports runtime milestones. A verified ten-second run executes the dynamic
+title overlay and submits hundreds of real display lists and other RSP tasks.
+The current renderer intentionally discards those lists, so this executable is
+an engineering harness rather than a playable build.
 
 ## Licensing boundary
 

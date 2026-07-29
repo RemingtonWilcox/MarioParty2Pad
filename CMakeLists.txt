@@ -36,6 +36,7 @@ target_include_directories(MarioPartyRecompiledCode PRIVATE
 
 if(MSVC)
     target_compile_options(MarioPartyRecompiledCode PRIVATE
+        /FS      # serialize writes to the target PDB during parallel builds
         /wd4100  # unreferenced formal parameter
         /wd4189  # initialized but unreferenced local
         /wd4244  # narrowing conversion mirrors N64 register semantics
@@ -57,6 +58,7 @@ target_link_libraries(MarioPartyRecompiledCode PUBLIC
 if(WIN32)
     add_executable(MarioPartyPad
         src/desktop/main.cpp
+        src/runtime/huprc_fibers.cpp
         src/runtime/register_overlays.cpp
         src/runtime/runtime_bridges.cpp
     )
@@ -74,6 +76,7 @@ if(WIN32)
 
     target_link_libraries(MarioPartyPad PRIVATE
         MarioPartyRecompiledCode
+        dbghelp
         user32
     )
 endif()

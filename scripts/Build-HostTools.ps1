@@ -6,10 +6,12 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $upstream = Join-Path $projectRoot "upstream"
 $recomp = Join-Path $upstream "N64Recomp"
 $runtime = Join-Path $upstream "N64ModernRuntime"
+$runtimeRecomp = Join-Path $runtime "N64Recomp"
 $recompPatch = Join-Path $projectRoot "patches\n64recomp-static-overlay-jal.patch"
 $runtimePatch = Join-Path $projectRoot "patches\n64modernruntime-msvc.patch"
+$runtimeRecompPatch = Join-Path $projectRoot "patches\n64modernruntime-n64recomp-longjmp.patch"
 
-foreach ($path in @($recomp, $runtime)) {
+foreach ($path in @($recomp, $runtime, $runtimeRecomp)) {
     if (-not (Test-Path -LiteralPath (Join-Path $path ".git"))) {
         throw "Missing upstream checkout: $path"
     }
@@ -43,6 +45,7 @@ function Confirm-PatchApplied {
 
 Confirm-PatchApplied -Repository $recomp -Patch $recompPatch -Name "N64Recomp"
 Confirm-PatchApplied -Repository $runtime -Patch $runtimePatch -Name "N64ModernRuntime"
+Confirm-PatchApplied -Repository $runtimeRecomp -Patch $runtimeRecompPatch -Name "N64ModernRuntime/N64Recomp"
 
 & cmake -S $recomp -B (Join-Path $recomp "build") -DCMAKE_BUILD_TYPE=Release
 if ($LASTEXITCODE -ne 0) { throw "N64Recomp configuration failed." }

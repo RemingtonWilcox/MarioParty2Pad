@@ -32,24 +32,28 @@ Date: 2026-07-29
 - `__LeoBootGame2` is stubbed because the matching ELF labels scrambled 64DD
   IPL data as a function; it is outside the normal cartridge path.
 - `patches/n64recomp-static-overlay-jal.patch` makes a direct jump to Mario
-  Party's shared overlay address use the runtime active-section lookup.
+  Party's shared overlay address use the runtime active-section lookup and
+  fixes upstream's missing comma between its `longjmp` and Banjo symbol names;
+  the runtime's pinned nested N64Recomp gets the equivalent comma fix from
+  `patches/n64modernruntime-n64recomp-longjmp.patch`.
 - `MarioPartyPad.exe` now supplies a Win32 shell, game registration, generated
   section/overlay registration, and diagnostic renderer/RSP callbacks.
-- A five-second Release probe validates the US ROM, enters the recompiled
-  entrypoint, starts seven guest threads, and exits cleanly on a timer.
+- Hudson's `setjmp`/`longjmp` process scheduler is bridged to resumable Windows
+  fibers, retaining each process's native host stack across guest yields.
+- Mario Party code DMA now registers the dynamically loaded overlay with
+  N64ModernRuntime before indirect function dispatch.
+- A ten-second RelWithDebInfo probe validates the US ROM, enters the recompiled
+  entrypoint, starts eight guest threads, and exits cleanly on a timer.
 - Runtime tracing confirmed that Mario Party registers its VI retrace message
   and that N64ModernRuntime repeatedly delivers and consumes it.
-- The probe currently submits zero display lists and zero other RSP tasks.
+- The verified probe submits 727 N64 graphics display lists and 593 other RSP
+  tasks without a crash.
 
 ## Current gate
 
-Mario Party's Hudson process scheduler uses guest `setjmp`/`longjmp` to suspend
-and resume gameplay coroutines. Literal C recompilation restores the emulated
-registers but cannot recreate the discarded native C call stack, so the first
-gameplay process does not yet advance far enough to submit a graphics task.
-
-The next patch should map those Hudson processes to resumable host contexts
-(Windows fibers are the leading desktop approach), while preserving the guest
-process structure and yield values. Once the first display list arrives, the
-diagnostic renderer can be replaced with a real N64 display-list backend.
-iPadOS remains the second platform target after this game-code gate is solved.
+The game-code and dynamic-overlay path now advances far enough to submit real
+graphics work. The current callback only counts and discards display lists.
+The next gate is a desktop renderer backend that turns those lists into a
+visible title-screen frame, followed by audio and controller input. iPadOS
+remains the second platform target after the desktop runtime is visibly and
+interactively proven.

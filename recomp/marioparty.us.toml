@@ -20,4 +20,13 @@ stubs = [
     # intentionally scrambled instruction stream fails stack analysis.
     "__LeoBootGame2",
 ]
-ignored = []
+ignored = [
+    # Replaced with a Windows fiber-backed implementation so Hudson's
+    # cooperative gameplay processes retain their native host call stacks.
+    "HuPrcCall",
+    # Replaced so code DMAs also update the runtime's loaded-overlay map.
+    "HuRomDmaCodeRead",
+    # Raw PI-register probe for an attached 64DD. The retail cartridge runs
+    # without a drive, and host MMIO is not mapped into emulated RDRAM.
+    "func_800827C0",
+]
