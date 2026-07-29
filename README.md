@@ -14,8 +14,9 @@ compile the same game code ahead-of-time for arm64 iPadOS.
 - [x] Pinned the initial upstream revisions.
 - [x] Built N64Recomp and RSPRecomp on Windows.
 - [x] Built N64ModernRuntime on Windows with a small MSVC compatibility patch.
-- [ ] Generate the matching Mario Party ELF from a clean US `.z64`.
-- [ ] Produce Mario Party recompiled C and overlay metadata.
+- [x] Generate the matching Mario Party ELF from a clean US `.z64`.
+- [x] Produce Mario Party recompiled C and overlay metadata.
+- [x] Compile the generated game code into a native Windows static library.
 - [ ] Reach first boot with a desktop renderer/runtime shell.
 - [ ] Add the iPadOS app shell, Metal renderer, Files import, audio, and input.
 - [ ] Build a ROM-free unsigned `.ipa` and validate it on physical hardware.
@@ -51,6 +52,19 @@ The upstream source checkouts currently live under `upstream/` and are
 intentionally ignored. The script reapplies our tracked compatibility patch
 when necessary.
 
+## Compile the generated native game library
+
+After the matching ELF and recompiler output exist under `generated/`:
+
+```powershell
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --target MarioPartyRecompiledCode -j 8
+```
+
+The verified output is `build/Release/MarioPartyRecompiledCode.lib`. This is
+the ahead-of-time native game-code library; it is not playable until the
+desktop platform callbacks and renderer are linked around it.
+
 ## Licensing boundary
 
 N64Recomp is MIT-licensed and N64ModernRuntime is GPL-3.0. The Mario Party
@@ -62,4 +76,3 @@ license is obtained.
 
 Mario Party, Nintendo 64, iPad, and related marks belong to their respective
 owners. No Nintendo game data is included.
-

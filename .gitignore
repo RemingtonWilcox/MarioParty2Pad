@@ -15,6 +15,7 @@
 /generated/
 /upstream/
 /roms/
+/dump.toml
+/data_dump.toml
 /.vs/
 /.vscode/
-

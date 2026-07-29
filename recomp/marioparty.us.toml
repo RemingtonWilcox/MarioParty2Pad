@@ -1,0 +1,23 @@
+# Initial Mario Party (USA) static recompilation configuration.
+# Paths are relative to this file.
+
+[input]
+entrypoint = 0x80000400
+elf_path = "../generated/marioparty.elf"
+output_func_path = "../generated/RecompiledFuncs"
+relocatable_sections_path = "../generated/overlays.us.txt"
+bss_section_suffix = "_bss"
+uses_mips3_float_mode = true
+functions_per_output_file = 50
+unpaired_lo16_warnings = true
+
+[patches]
+# Runtime-facing libultra/RCP functions will be added here only when the first
+# recompiler pass identifies calls that N64ModernRuntime must replace or stub.
+stubs = [
+    # 64DD IPL bootstrap data is labeled as a function in the matching ELF.
+    # It is not part of Mario Party's normal cartridge execution path and its
+    # intentionally scrambled instruction stream fails stack analysis.
+    "__LeoBootGame2",
+]
+ignored = []

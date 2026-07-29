@@ -1,0 +1,34 @@
+diff --git a/src/recompilation.cpp b/src/recompilation.cpp
+index c228433..9491ccd 100644
+--- a/src/recompilation.cpp
++++ b/src/recompilation.cpp
+@@ -34,6 +34,7 @@ JalResolutionResult resolve_jal(const N64Recomp::Context& context, size_t cur_se
+     uint32_t section_vram_end = cur_section.ram_addr + cur_section.size;
+     bool in_current_section = target_func_vram >= section_vram_start && target_func_vram < section_vram_end;
+     bool exact_match_found = false;
++    bool relocatable_match_found = false;
+
+     // Use a thread local to prevent reallocation across runs and to allow multi-threading in the future.
+     thread_local std::vector<size_t> matched_funcs{};
+@@ -64,6 +65,9 @@ JalResolutionResult resolve_jal(const N64Recomp::Context& context, size_t cur_se
+             if (!target_func_section.relocatable) {
+                 matched_funcs.push_back(target_func_index);
+             }
++            else {
++                relocatable_match_found = true;
++            }
+         }
+     }
+
+@@ -83,7 +87,10 @@ JalResolutionResult resolve_jal(const N64Recomp::Context& context, size_t cur_se
+     else {
+         // If there were no matches then JAL resolution has failed.
+         // A static can't be created as the target section is unknown.
+-        if (matched_funcs.size() == 0) {
++        if (matched_funcs.size() == 0 && relocatable_match_found) {
++            return JalResolutionResult::Ambiguous;
++        }
++        else if (matched_funcs.size() == 0) {
+             return JalResolutionResult::NoMatch;
+         }
+         // If there was an exact match, use it.
