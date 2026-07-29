@@ -17,7 +17,8 @@ compile the same game code ahead-of-time for arm64 iPadOS.
 - [x] Generate the matching Mario Party ELF from a clean US `.z64`.
 - [x] Produce Mario Party recompiled C and overlay metadata.
 - [x] Compile the generated game code into a native Windows static library.
-- [ ] Reach first boot with a desktop renderer/runtime shell.
+- [x] Reach native execution with a diagnostic Windows runtime shell.
+- [ ] Submit and render the first Mario Party display list.
 - [ ] Add the iPadOS app shell, Metal renderer, Files import, audio, and input.
 - [ ] Build a ROM-free unsigned `.ipa` and validate it on physical hardware.
 
@@ -52,18 +53,28 @@ The upstream source checkouts currently live under `upstream/` and are
 intentionally ignored. The script reapplies our tracked compatibility patch
 when necessary.
 
-## Compile the generated native game library
+## Compile the Windows runtime probe
 
 After the matching ELF and recompiler output exist under `generated/`:
 
 ```powershell
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --target MarioPartyRecompiledCode -j 8
+cmake --build build --config Release --target MarioPartyPad -j 8
 ```
 
-The verified output is `build/Release/MarioPartyRecompiledCode.lib`. This is
-the ahead-of-time native game-code library; it is not playable until the
-desktop platform callbacks and renderer are linked around it.
+The verified outputs are `build/Release/MarioPartyRecompiledCode.lib` and
+`build/Release/MarioPartyPad.exe`. Run a bounded diagnostic session with:
+
+```powershell
+.\scripts\Run-RuntimeProbe.ps1 `
+    -RomPath ".\roms\Mario Party (USA).z64" `
+    -Seconds 10
+```
+
+The probe validates and privately copies the ROM, starts the recompiled game,
+and reports runtime milestones. Its renderer intentionally discards display
+lists, so this executable is an engineering harness rather than a playable
+build.
 
 ## Licensing boundary
 

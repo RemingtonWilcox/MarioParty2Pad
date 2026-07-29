@@ -1,6 +1,6 @@
 # Verified status
 
-Date: 2026-07-28
+Date: 2026-07-29
 
 ## Pinned upstream revisions
 
@@ -33,11 +33,23 @@ Date: 2026-07-28
   IPL data as a function; it is outside the normal cartridge path.
 - `patches/n64recomp-static-overlay-jal.patch` makes a direct jump to Mario
   Party's shared overlay address use the runtime active-section lookup.
+- `MarioPartyPad.exe` now supplies a Win32 shell, game registration, generated
+  section/overlay registration, and diagnostic renderer/RSP callbacks.
+- A five-second Release probe validates the US ROM, enters the recompiled
+  entrypoint, starts seven guest threads, and exits cleanly on a timer.
+- Runtime tracing confirmed that Mario Party registers its VI retrace message
+  and that N64ModernRuntime repeatedly delivers and consumes it.
+- The probe currently submits zero display lists and zero other RSP tasks.
 
 ## Current gate
 
-The next milestone is a desktop executable that registers the generated
-section/overlay tables and supplies N64ModernRuntime's platform callbacks.
-Rendering remains the largest component: the initial Windows proof can use a
-desktop N64 display-list renderer, while the iPad target ultimately needs a
-Metal backend and an original iPad app shell.
+Mario Party's Hudson process scheduler uses guest `setjmp`/`longjmp` to suspend
+and resume gameplay coroutines. Literal C recompilation restores the emulated
+registers but cannot recreate the discarded native C call stack, so the first
+gameplay process does not yet advance far enough to submit a graphics task.
+
+The next patch should map those Hudson processes to resumable host contexts
+(Windows fibers are the leading desktop approach), while preserving the guest
+process structure and yield values. Once the first display list arrives, the
+diagnostic renderer can be replaced with a real N64 display-list backend.
+iPadOS remains the second platform target after this game-code gate is solved.

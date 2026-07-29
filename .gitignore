@@ -17,5 +17,6 @@
 /roms/
 /dump.toml
 /data_dump.toml
+/runtime-data/
 /.vs/
 /.vscode/

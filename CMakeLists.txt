@@ -53,3 +53,27 @@ target_link_libraries(MarioPartyRecompiledCode PUBLIC
     librecomp
     ultramodern
 )
+
+if(WIN32)
+    add_executable(MarioPartyPad
+        src/desktop/main.cpp
+        src/runtime/register_overlays.cpp
+        src/runtime/runtime_bridges.cpp
+    )
+
+    target_include_directories(MarioPartyPad PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/generated/RecompiledFuncs"
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/N64Recomp/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/ultramodern/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/librecomp/include"
+    )
+
+    target_compile_definitions(MarioPartyPad PRIVATE
+        NOMINMAX
+    )
+
+    target_link_libraries(MarioPartyPad PRIVATE
+        MarioPartyRecompiledCode
+        user32
+    )
+endif()
