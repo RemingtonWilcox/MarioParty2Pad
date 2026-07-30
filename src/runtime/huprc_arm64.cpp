@@ -16,10 +16,24 @@ constexpr gpr n64_address(uint32_t address) {
     return static_cast<gpr>(static_cast<int64_t>(static_cast<int32_t>(address)));
 }
 
-constexpr gpr process_list_address = n64_address(0x800E23CCU);
-constexpr gpr current_process_address = n64_address(0x800E23D0U);
-constexpr gpr scheduler_jump_buffer = n64_address(0x800E2370U);
-constexpr gpr process_end_address = n64_address(0x80063514U);
+#ifndef PARTYPAD_PROCESS_LIST_ADDRESS
+#define PARTYPAD_PROCESS_LIST_ADDRESS 0x800E23CCU
+#define PARTYPAD_CURRENT_PROCESS_ADDRESS 0x800E23D0U
+#define PARTYPAD_SCHEDULER_JUMP_BUFFER 0x800E2370U
+#define PARTYPAD_PROCESS_END_ADDRESS 0x80063514U
+#endif
+#ifndef PARTYPAD_PROCESS_HEAP_FREE
+#define PARTYPAD_PROCESS_HEAP_FREE HuMemDirectFree
+#endif
+
+constexpr gpr process_list_address =
+    n64_address(PARTYPAD_PROCESS_LIST_ADDRESS);
+constexpr gpr current_process_address =
+    n64_address(PARTYPAD_CURRENT_PROCESS_ADDRESS);
+constexpr gpr scheduler_jump_buffer =
+    n64_address(PARTYPAD_SCHEDULER_JUMP_BUFFER);
+constexpr gpr process_end_address =
+    n64_address(PARTYPAD_PROCESS_END_ADDRESS);
 constexpr size_t process_stack_size = 1024U * 1024U;
 
 class GuardedStack {
@@ -244,7 +258,7 @@ extern "C" void HuPrcCall(uint8_t* rdram, recomp_context* ctx) {
             const gpr heap = MEM_W(current, 0x18);
             discard_process_fiber(current);
             ctx->r4 = heap;
-            HuMemDirectFree(rdram, ctx);
+            PARTYPAD_PROCESS_HEAP_FREE(rdram, ctx);
             current = next;
             MEM_W(current_process_address, 0) = current;
             result = 0;

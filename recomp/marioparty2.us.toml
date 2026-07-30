@@ -1,0 +1,29 @@
+# Mario Party 2 (USA) static recompilation configuration.
+# Paths are relative to this file.
+
+[input]
+entrypoint = 0x80000400
+elf_path = "../generated/marioparty2/marioparty2.elf"
+output_func_path = "../generated/marioparty2/RecompiledFuncs"
+relocatable_sections_path = "../generated/marioparty2/overlays.us.txt"
+bss_section_suffix = "_bss"
+uses_mips3_float_mode = true
+functions_per_output_file = 50
+unpaired_lo16_warnings = true
+
+[patches]
+stubs = [
+    # Scrambled 64DD IPL bootstrap data is outside normal cartridge execution.
+    "__LeoBootGame2",
+    "__LeoBootGame3",
+    # Internal helper embedded in the raw libultra exception-handler assembly.
+    # Its final basic blocks jump back into __osException; host exceptions and
+    # scheduling are supplied by N64ModernRuntime instead.
+    "func_8009D24C_9DE4C",
+]
+ignored = [
+    # Host implementation preserves Hudson's cooperative process stacks.
+    "HuPrcCall",
+    # Host implementation registers dynamically loaded overlay code.
+    "HuRomDmaCodeRead",
+]

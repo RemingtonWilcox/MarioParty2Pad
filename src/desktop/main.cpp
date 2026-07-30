@@ -24,8 +24,23 @@
 extern RspUcodeFunc aspMain;
 
 namespace {
+#ifdef PARTYPAD_MARIO_PARTY_2
+constexpr uint64_t mario_party_us_xxh3 = 0xD2DBFB3B4D7A5E81ULL;
+constexpr std::u8string_view game_id = u8"marioparty2.us";
+constexpr std::string_view rom_filename = "marioparty2.us.z64";
+constexpr std::string_view save_filename = "marioparty2.us.bin";
+constexpr std::string_view game_title = "Mario Party 2";
+constexpr std::string_view internal_name = "MarioParty2         ";
+constexpr std::string_view mod_game_id = "marioparty2";
+#else
 constexpr uint64_t mario_party_us_xxh3 = 0x19F905A0CBC9FE8FULL;
 constexpr std::u8string_view game_id = u8"marioparty.us";
+constexpr std::string_view rom_filename = "marioparty.us.z64";
+constexpr std::string_view save_filename = "marioparty.us.bin";
+constexpr std::string_view game_title = "Mario Party";
+constexpr std::string_view internal_name = "MarioParty          ";
+constexpr std::string_view mod_game_id = "marioparty";
+#endif
 
 struct LaunchOptions {
     std::optional<std::filesystem::path> rom_path;
@@ -232,15 +247,17 @@ void update_gfx(ultramodern::gfx_callbacks_t::gfx_data_t data) {
 }
 
 void print_usage() {
-    std::puts(
-        "Usage: MarioPartyPad.exe [--rom <Mario Party (USA).z64>] [--probe-seconds <seconds>]\n"
+    std::printf(
+        "Usage: PartyPad.exe [--rom <%s (USA).z64>] [--probe-seconds <seconds>]\n"
         "\n"
-        "Without --rom, the app uses runtime-data/marioparty.us.z64 when present.");
+        "Without --rom, the app uses runtime-data/%s when present.\n",
+        game_title.data(),
+        rom_filename.data());
 }
 
 std::optional<std::filesystem::path> find_private_rom() {
     std::array<std::filesystem::path, 3> candidates{
-        std::filesystem::current_path() / "runtime-data" / "marioparty.us.z64",
+        std::filesystem::current_path() / "runtime-data" / rom_filename,
         std::filesystem::path{},
         std::filesystem::path{},
     };
@@ -256,10 +273,10 @@ std::optional<std::filesystem::path> find_private_rom() {
                 std::wstring_view{executable_path.data(), executable_length}}
                 .parent_path();
         candidates[1] =
-            executable_directory / "runtime-data" / "marioparty.us.z64";
+            executable_directory / "runtime-data" / rom_filename;
         candidates[2] =
             executable_directory / ".." / ".." / "runtime-data" /
-            "marioparty.us.z64";
+            rom_filename;
     }
 
     for (const auto& candidate : candidates) {
@@ -298,8 +315,8 @@ std::optional<LaunchOptions> parse_arguments(int argc, char** argv) {
         options.rom_path = find_private_rom();
         if (!options.rom_path.has_value()) {
             std::fputs(
-                "A legally acquired Mario Party USA ROM is required via --rom "
-                "or runtime-data/marioparty.us.z64.\n",
+                "A legally acquired supported USA ROM is required via --rom "
+                "or the matching runtime-data file.\n",
                 stderr);
             return std::nullopt;
         }
@@ -349,7 +366,7 @@ int main(int argc, char** argv) {
 
     std::filesystem::path runtime_path =
         std::filesystem::current_path() / "runtime-data";
-    if (options->rom_path->filename() == "marioparty.us.z64" &&
+    if (options->rom_path->filename() == rom_filename &&
         options->rom_path->parent_path().filename() == "runtime-data") {
         runtime_path = options->rom_path->parent_path();
     }
@@ -363,13 +380,13 @@ int main(int argc, char** argv) {
         runtime_path.string().c_str());
     std::printf(
         "[save] EEPROM: %s\n",
-        (runtime_path / "saves" / "marioparty.us.bin").string().c_str());
+        (runtime_path / "saves" / save_filename).string().c_str());
 
     const recomp::GameEntry mario_party{
         .rom_hash = mario_party_us_xxh3,
-        .internal_name = "MarioParty          ",
+        .internal_name = internal_name.data(),
         .game_id = std::u8string{game_id},
-        .mod_game_id = "marioparty",
+        .mod_game_id = mod_game_id.data(),
         .save_type = recomp::SaveType::Eep4k,
         .is_enabled = true,
         .entrypoint_address = static_cast<gpr>(static_cast<int32_t>(0x80000400U)),

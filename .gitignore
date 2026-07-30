@@ -12,6 +12,7 @@
 *.exe
 
 /build/
+/build-*/
 /generated/
 /upstream/
 /roms/

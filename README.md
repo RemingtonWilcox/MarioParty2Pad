@@ -1,7 +1,8 @@
-# MarioPartyPad
+# PartyPad
 
-An experimental, ROM-free native port of the US release of Mario Party 1,
-targeting Windows first and iPadOS second.
+An experimental, ROM-free native port platform for the Nintendo 64 Mario
+Party games, targeting Windows and iPadOS. Mario Party 1 is the first working
+game module; Mario Party 2 Deluxe is now in bootstrap development.
 
 This is not an emulator configuration and it is not a HarkinianPad ROM swap.
 The plan is to statically recompile Mario Party's MIPS game code, run it
@@ -29,6 +30,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and
 [docs/STATUS.md](docs/STATUS.md) for exact revisions and verified results.
 The physical-device path is tracked in
 [docs/IPADOS_PORT.md](docs/IPADOS_PORT.md).
+The second-game plan and Harkinian-style feature roadmap are tracked in
+[docs/MARIO_PARTY_2_DELUXE.md](docs/MARIO_PARTY_2_DELUXE.md).
 
 On a Mac with Xcode, compile the generated game/runtime core for a physical
 arm64 iOS device with:

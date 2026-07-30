@@ -7,6 +7,14 @@
 #define MARIO_PARTY_RECOMPILED_FUNCTION_COUNT 0
 #endif
 
+#ifdef PARTYPAD_MARIO_PARTY_2
+#define PARTYPAD_TITLE @"MARIO PARTY 2 PAD"
+#define PARTYPAD_ROM_FILENAME @"marioparty2.us.z64"
+#else
+#define PARTYPAD_TITLE @"MARIO PARTY PAD"
+#define PARTYPAD_ROM_FILENAME @"marioparty.us.z64"
+#endif
+
 @interface MarioPartyMetalView : UIView
 @end
 
@@ -56,7 +64,7 @@ static void updateRuntimeStatus(const char *status) {
 
     UILabel *title = [[UILabel alloc] init];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.text = @"MARIO PARTY PAD";
+    title.text = PARTYPAD_TITLE;
     title.textColor = [UIColor colorWithRed:1.0 green:0.82 blue:0.18 alpha:1.0];
     title.font = [UIFont boldSystemFontOfSize:42.0];
     title.textAlignment = NSTextAlignmentCenter;
@@ -106,7 +114,7 @@ static void updateRuntimeStatus(const char *status) {
         NSUserDomainMask,
         YES).firstObject;
     NSString *rom =
-        [documents stringByAppendingPathComponent:@"marioparty.us.z64"];
+        [documents stringByAppendingPathComponent:PARTYPAD_ROM_FILENAME];
     CAMetalLayer *metalLayer = (CAMetalLayer *)self.view.layer;
     metalLayer.opaque = YES;
     metalLayer.framebufferOnly = NO;

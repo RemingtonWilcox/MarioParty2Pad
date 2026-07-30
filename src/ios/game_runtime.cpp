@@ -23,8 +23,17 @@
 extern RspUcodeFunc aspMain;
 
 namespace {
+#ifdef PARTYPAD_MARIO_PARTY_2
+constexpr uint64_t mario_party_us_xxh3 = 0xD2DBFB3B4D7A5E81ULL;
+constexpr std::u8string_view game_id = u8"marioparty2.us";
+constexpr std::string_view internal_name = "MarioParty2         ";
+constexpr std::string_view mod_game_id = "marioparty2";
+#else
 constexpr uint64_t mario_party_us_xxh3 = 0x19F905A0CBC9FE8FULL;
 constexpr std::u8string_view game_id = u8"marioparty.us";
+constexpr std::string_view internal_name = "MarioParty          ";
+constexpr std::string_view mod_game_id = "marioparty";
+#endif
 
 std::atomic<MarioPartyStatusCallback> status_callback = nullptr;
 std::atomic_bool runtime_started = false;
@@ -42,9 +51,9 @@ void report_status(const char* status) {
 }
 
 void game_entrypoint(uint8_t* rdram, recomp_context* context) {
-    report_status("Mario Party boot entrypoint reached on iPad.");
+    report_status("PartyPad boot entrypoint reached on iPad.");
     recomp_entrypoint(rdram, context);
-    report_status("Mario Party entrypoint returned.");
+    report_status("PartyPad entrypoint returned.");
 }
 
 void on_game_thread_create(uint8_t*, recomp_context*) {
@@ -62,7 +71,7 @@ RspUcodeFunc* get_rsp_microcode(const OSTask* task) {
     if (task->t.type == M_AUDTASK) {
         static std::atomic_bool reported_audio = false;
         if (!reported_audio.exchange(true, std::memory_order_relaxed)) {
-            report_status("The first native Mario Party audio task arrived.");
+            report_status("The first native game audio task arrived.");
         }
         marioparty::restore_audio_command_snapshot(task);
         return aspMain;
@@ -81,7 +90,7 @@ void update_runtime(void*) {
         std::chrono::steady_clock::now() - renderer_ready_time >=
             std::chrono::milliseconds{100} &&
         !game_started.exchange(true, std::memory_order_acq_rel)) {
-        report_status("Starting the real recompiled Mario Party runtime.");
+        report_status("Starting the real recompiled PartyPad runtime.");
         recomp::start_game(std::u8string{game_id});
     }
 }
@@ -91,13 +100,13 @@ const char* rom_error_message(recomp::RomValidationError error) {
     case recomp::RomValidationError::Good:
         return "ROM validated.";
     case recomp::RomValidationError::FailedToOpen:
-        return "Could not open marioparty.us.z64 in the app Documents folder.";
+        return "Could not open the required ROM in the app Documents folder.";
     case recomp::RomValidationError::NotARom:
         return "The selected file is not an N64 ROM.";
     case recomp::RomValidationError::IncorrectRom:
-        return "The selected ROM is not Mario Party.";
+        return "The selected ROM is not the required Mario Party game.";
     case recomp::RomValidationError::IncorrectVersion:
-        return "Mario Party must be the supported USA revision.";
+        return "The game must be the supported USA revision.";
     case recomp::RomValidationError::NotYet:
         return "This Mario Party revision is recognized but not enabled.";
     case recomp::RomValidationError::OtherError:
@@ -116,9 +125,9 @@ void run_runtime(
 
     const recomp::GameEntry mario_party{
         .rom_hash = mario_party_us_xxh3,
-        .internal_name = "MarioParty          ",
+        .internal_name = internal_name.data(),
         .game_id = std::u8string{game_id},
-        .mod_game_id = "marioparty",
+        .mod_game_id = mod_game_id.data(),
         .save_type = recomp::SaveType::Eep4k,
         .is_enabled = true,
         .entrypoint_address =
@@ -137,7 +146,7 @@ void run_runtime(
         return;
     }
 
-    report_status("Mario Party USA ROM validated on iPad.");
+    report_status("USA ROM validated on iPad.");
     if (!marioparty::platform::initialize()) {
         report_status("Could not initialize iPad audio and controllers.");
         return;

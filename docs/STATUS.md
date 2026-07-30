@@ -7,6 +7,7 @@ Date: 2026-07-29
 | Component | Revision | License observed |
 |---|---|---|
 | `mariopartyrd/marioparty` | `26dca4f3cf2dab1839bc1de3579b7227b65b9ee6` | No license file |
+| `mariopartyrd/marioparty2` | `020a95ae0021a5d6d4e39cf98628cb86faba129a` | No license file |
 | `N64Recomp/N64Recomp` | `ffb39cdad1da5de07eaaa48bd1db4a89a7986771` | MIT |
 | `N64Recomp/N64ModernRuntime` | `ae1ffbb909d9f93c88c41830deb539f7feef5ed2` | GPL-3.0 |
 | `rt64/rt64` | `23cab603c4f9f4a8b369b38e036f1aa484603878` | MIT |
@@ -87,3 +88,21 @@ controller slots, one-click private-ROM discovery, and a correctly sized
 iPad gate now has native Metal video, audio, and Bluetooth controller discovery.
 The remaining verification gate is representative board/minigame play,
 four-player input assignment, and EEPROM save persistence on the iPad.
+
+## Mario Party 2 Deluxe bootstrap
+
+- The clean US ROM passed SHA-1 validation:
+  `166eda1c05670d337e2c3f15a5db528ae1e5d6e3`.
+- The pinned decomp rebuilt the ROM byte-for-byte and produced a 41,121,128
+  byte symbol-rich MIPS ELF.
+- N64Recomp parsed 52,872 functions and generated 172 translation units plus
+  relocation metadata for 115 overlays.
+- RSPRecomp generated MP2's `aspMain` audio microcode from ROM offset
+  `0xBF560`.
+- The native `MarioParty2Pad.exe` links as a separate target while sharing the
+  RT64, SDL, controller, and host-runtime platform with Mario Party 1.
+- A clean 10-second Windows probe started nine native game threads, submitted
+  622 display lists, ran 590 non-graphics RSP tasks, and queued the first
+  640-frame native stereo audio buffer.
+- The next gate is compiling the MP2-selected arm64 iPad target and validating
+  it on the physical device.

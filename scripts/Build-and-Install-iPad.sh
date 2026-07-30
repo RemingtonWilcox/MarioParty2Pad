@@ -10,7 +10,16 @@ SHADER_DIR="$ROOT/build-rt64-ios-shaders"
 DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET:-16.0}"
 DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:?Set DEVELOPMENT_TEAM to your Apple team ID}"
 DEVICE_ID="${DEVICE_ID:?Set DEVICE_ID to the paired iPad identifier}"
-BUNDLE_ID="${BUNDLE_ID:-com.remington.mariopartypad}"
+PARTYPAD_GAME="${PARTYPAD_GAME:-marioparty1}"
+
+if [[ "$PARTYPAD_GAME" == "marioparty2" ]]; then
+    DEFAULT_BUNDLE_ID="com.remington.marioparty2pad"
+    APP_NAME="Mario Party 2 Pad"
+else
+    DEFAULT_BUNDLE_ID="com.remington.mariopartypad"
+    APP_NAME="Mario Party Pad"
+fi
+BUNDLE_ID="${BUNDLE_ID:-$DEFAULT_BUNDLE_ID}"
 
 if ! grep -q "RT64_PREGENERATED_SHADER_DIR" "$RT64_DIR/CMakeLists.txt"; then
     patch -d "$RT64_DIR" -p1 < "$RT64_PATCH"
@@ -25,6 +34,7 @@ cmake -S "$ROOT" -B "$BUILD_DIR" -GXcode \
     -DCMAKE_OSX_SYSROOT=iphoneos \
     -DCMAKE_OSX_ARCHITECTURES=arm64 \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+    -DPARTYPAD_GAME="$PARTYPAD_GAME" \
     -DMARIO_PARTY_PAD_DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
     -DMARIO_PARTY_PAD_BUNDLE_ID="$BUNDLE_ID"
 
@@ -39,7 +49,7 @@ xcodebuild \
     -allowProvisioningDeviceRegistration \
     build
 
-APP="$BUILD_DIR/Release-iphoneos/Mario Party Pad.app"
+APP="$BUILD_DIR/Release-iphoneos/$APP_NAME.app"
 test -d "$APP"
 
 xcrun devicectl device install app \

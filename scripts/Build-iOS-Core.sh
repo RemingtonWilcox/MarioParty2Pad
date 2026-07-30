@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="${BUILD_DIR:-$ROOT/build-ios-core}"
 DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET:-16.0}"
+PARTYPAD_GAME="${PARTYPAD_GAME:-marioparty1}"
 N64RECOMP="$ROOT/upstream/N64ModernRuntime/N64Recomp"
 IOS_PATCH="$ROOT/patches/n64modernruntime-ios-sljit-build.patch"
 
@@ -26,7 +27,8 @@ cmake -S "$ROOT" -B "$BUILD_DIR" -GXcode \
     -DCMAKE_OSX_SYSROOT=iphoneos \
     -DCMAKE_OSX_ARCHITECTURES=arm64 \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_BUILD_TYPE=Release \
+    -DPARTYPAD_GAME="$PARTYPAD_GAME"
 
 cmake --build "$BUILD_DIR" \
     --target MarioPartyRecompiledCode \

@@ -7,14 +7,42 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+set(PARTYPAD_GAME "marioparty1" CACHE STRING
+    "Game module to build: marioparty1 or marioparty2")
+set_property(CACHE PARTYPAD_GAME PROPERTY STRINGS marioparty1 marioparty2)
+
+if(PARTYPAD_GAME STREQUAL "marioparty2")
+    set(PARTYPAD_GENERATED_DIR
+        "${CMAKE_CURRENT_SOURCE_DIR}/generated/marioparty2")
+    set(PARTYPAD_DESKTOP_TARGET MarioParty2Pad)
+    set(PARTYPAD_RECOMPILED_FUNCTION_COUNT 52872)
+    set(PARTYPAD_DEFAULT_BUNDLE_ID "com.remington.marioparty2pad")
+    set(PARTYPAD_APP_NAME "Mario Party 2 Pad")
+    set(PARTYPAD_GAME_DEFINITIONS
+        PARTYPAD_MARIO_PARTY_2=1
+        PARTYPAD_PROCESS_LIST_ADDRESS=0x800EB8ECU
+        PARTYPAD_CURRENT_PROCESS_ADDRESS=0x800EB8F0U
+        PARTYPAD_SCHEDULER_JUMP_BUFFER=0x800EB890U
+        PARTYPAD_PROCESS_END_ADDRESS=0x8007D9A4U
+        PARTYPAD_PROCESS_HEAP_FREE=HuMemMemoryFreePerm)
+else()
+    set(PARTYPAD_GENERATED_DIR
+        "${CMAKE_CURRENT_SOURCE_DIR}/generated")
+    set(PARTYPAD_DESKTOP_TARGET MarioPartyPad)
+    set(PARTYPAD_RECOMPILED_FUNCTION_COUNT 27741)
+    set(PARTYPAD_DEFAULT_BUNDLE_ID "com.remington.mariopartypad")
+    set(PARTYPAD_APP_NAME "Mario Party Pad")
+    set(PARTYPAD_GAME_DEFINITIONS)
+endif()
+
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/CMakeLists.txt")
     message(FATAL_ERROR "Missing upstream/N64ModernRuntime; run the bootstrap steps in README.md")
 endif()
 
 file(GLOB MARIO_PARTY_RECOMPILED_C CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/generated/RecompiledFuncs/*.c")
+    "${PARTYPAD_GENERATED_DIR}/RecompiledFuncs/*.c")
 file(GLOB MARIO_PARTY_RECOMPILED_CXX CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/generated/RecompiledFuncs/*.cpp")
+    "${PARTYPAD_GENERATED_DIR}/RecompiledFuncs/*.cpp")
 
 if(NOT MARIO_PARTY_RECOMPILED_C)
     message(FATAL_ERROR "No generated functions found; prepare the ELF and run N64Recomp first")
@@ -28,7 +56,7 @@ add_library(MarioPartyRecompiledCode STATIC
 )
 
 target_include_directories(MarioPartyRecompiledCode PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/generated/RecompiledFuncs"
+    "${PARTYPAD_GENERATED_DIR}/RecompiledFuncs"
     "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/N64Recomp/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/ultramodern/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/librecomp/include"
@@ -84,7 +112,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     add_subdirectory("${RT64_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/rt64-ios")
 
     set(MARIO_PARTY_PAD_BUNDLE_ID
-        "com.remington.mariopartypad"
+        "${PARTYPAD_DEFAULT_BUNDLE_ID}"
         CACHE STRING "Bundle identifier for the personal iPad build")
     set(MARIO_PARTY_PAD_DEVELOPMENT_TEAM
         ""
@@ -95,7 +123,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
         src/ios/game_runtime.cpp
         src/ios/rt64_renderer.cpp
         src/desktop/sdl_platform.cpp
-        generated/rsp/aspMain.cpp
+        "${PARTYPAD_GENERATED_DIR}/rsp/aspMain.cpp"
         src/runtime/audio_task_bridge.cpp
         src/runtime/register_overlays.cpp
         src/runtime/runtime_bridges.cpp
@@ -107,17 +135,21 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     )
 
     target_include_directories(MarioPartyHuPrcIOS PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/generated/RecompiledFuncs"
+        "${PARTYPAD_GENERATED_DIR}/RecompiledFuncs"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/N64Recomp/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/librecomp/include"
     )
+    target_compile_definitions(MarioPartyHuPrcIOS PRIVATE
+        ${PARTYPAD_GAME_DEFINITIONS}
+    )
 
     target_compile_definitions(MarioPartyPadIOS PRIVATE
-        MARIO_PARTY_RECOMPILED_FUNCTION_COUNT=27741
+        MARIO_PARTY_RECOMPILED_FUNCTION_COUNT=${PARTYPAD_RECOMPILED_FUNCTION_COUNT}
+        ${PARTYPAD_GAME_DEFINITIONS}
     )
 
     target_include_directories(MarioPartyPadIOS PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/generated/RecompiledFuncs"
+        "${PARTYPAD_GENERATED_DIR}/RecompiledFuncs"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/N64Recomp/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/ultramodern/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/librecomp/include"
@@ -143,7 +175,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     )
 
     set_target_properties(MarioPartyPadIOS PROPERTIES
-        OUTPUT_NAME "Mario Party Pad"
+        OUTPUT_NAME "${PARTYPAD_APP_NAME}"
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST
             "${CMAKE_CURRENT_SOURCE_DIR}/src/ios/Info.plist.in"
@@ -170,7 +202,7 @@ if(WIN32)
             "Missing RT64 checkout at ${RT64_SOURCE_DIR}; initialize "
             "upstream/Zelda64Recomp/lib/rt64 recursively first")
     endif()
-    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/generated/rsp/aspMain.cpp")
+    if(NOT EXISTS "${PARTYPAD_GENERATED_DIR}/rsp/aspMain.cpp")
         message(FATAL_ERROR
             "Missing generated/rsp/aspMain.cpp; run RSPRecomp with "
             "recomp/aspMain.us.toml first")
@@ -180,19 +212,19 @@ if(WIN32)
     set(RT64_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
     add_subdirectory("${RT64_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/rt64")
 
-    add_executable(MarioPartyPad
+    add_executable(${PARTYPAD_DESKTOP_TARGET}
         src/desktop/rt64_renderer.cpp
         src/desktop/sdl_platform.cpp
         src/desktop/main.cpp
-        generated/rsp/aspMain.cpp
+        "${PARTYPAD_GENERATED_DIR}/rsp/aspMain.cpp"
         src/runtime/huprc_fibers.cpp
         src/runtime/audio_task_bridge.cpp
         src/runtime/register_overlays.cpp
         src/runtime/runtime_bridges.cpp
     )
 
-    target_include_directories(MarioPartyPad PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/generated/RecompiledFuncs"
+    target_include_directories(${PARTYPAD_DESKTOP_TARGET} PRIVATE
+        "${PARTYPAD_GENERATED_DIR}/RecompiledFuncs"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/N64Recomp/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/ultramodern/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/librecomp/include"
@@ -210,26 +242,27 @@ if(WIN32)
         "${CMAKE_BINARY_DIR}/rt64/src"
     )
 
-    target_compile_definitions(MarioPartyPad PRIVATE
+    target_compile_definitions(${PARTYPAD_DESKTOP_TARGET} PRIVATE
         NOMINMAX
+        ${PARTYPAD_GAME_DEFINITIONS}
     )
 
-    target_link_directories(MarioPartyPad PRIVATE
+    target_link_directories(${PARTYPAD_DESKTOP_TARGET} PRIVATE
         "${RT64_SOURCE_DIR}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64"
     )
 
-    target_link_libraries(MarioPartyPad PRIVATE
+    target_link_libraries(${PARTYPAD_DESKTOP_TARGET} PRIVATE
         MarioPartyRecompiledCode
         rt64
         dbghelp
         user32
     )
 
-    add_custom_command(TARGET MarioPartyPad POST_BUILD
+    add_custom_command(TARGET ${PARTYPAD_DESKTOP_TARGET} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${RT64_SOURCE_DIR}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64/SDL2.dll"
             "${RT64_SOURCE_DIR}/src/contrib/dxc/bin/x64/dxcompiler.dll"
             "${RT64_SOURCE_DIR}/src/contrib/dxc/bin/x64/dxil.dll"
-            "$<TARGET_FILE_DIR:MarioPartyPad>"
+            "$<TARGET_FILE_DIR:${PARTYPAD_DESKTOP_TARGET}>"
     )
 endif()
