@@ -1,6 +1,7 @@
 #include "game_runtime.hpp"
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -27,6 +28,7 @@ std::atomic<MarioPartyStatusCallback> status_callback = nullptr;
 std::atomic_bool runtime_started = false;
 std::atomic_bool renderer_ready = false;
 std::atomic_bool game_started = false;
+std::chrono::steady_clock::time_point renderer_ready_time;
 
 void report_status(const char* status) {
     std::puts(status);
@@ -115,12 +117,15 @@ create_headless_renderer(
 }
 
 void on_renderer_ready() {
+    renderer_ready_time = std::chrono::steady_clock::now();
     renderer_ready.store(true, std::memory_order_release);
     report_status("Headless runtime renderer initialized.");
 }
 
 void update_runtime(void*) {
     if (renderer_ready.load(std::memory_order_acquire) &&
+        std::chrono::steady_clock::now() - renderer_ready_time >=
+            std::chrono::milliseconds{100} &&
         !game_started.exchange(true, std::memory_order_acq_rel)) {
         report_status("Starting the real recompiled Mario Party runtime.");
         recomp::start_game(std::u8string{game_id});
