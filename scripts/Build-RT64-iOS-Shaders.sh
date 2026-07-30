@@ -54,7 +54,7 @@ while IFS= read -r -d '' metal_source; do
     mkdir -p "$(dirname "$output_base")"
     xcrun -sdk iphoneos metal \
         -target "air64-apple-ios${DEPLOYMENT_TARGET}" \
-        -std=ios-metal2.1 \
+        -std=ios-metal2.4 \
         -c "$metal_source" \
         -o "$output_base.air"
     xcrun -sdk iphoneos metallib \
