@@ -1,5 +1,8 @@
 # Architecture
 
+The concrete Apple-platform gap analysis and acceptance order are tracked in
+[IPADOS_PORT.md](IPADOS_PORT.md).
+
 ## What HarkinianPad actually did
 
 HarkinianPad did not decompile Ocarina of Time from scratch. It starts from

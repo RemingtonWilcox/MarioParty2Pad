@@ -27,6 +27,8 @@ compile the same game code ahead-of-time for arm64 iPadOS.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and
 [docs/STATUS.md](docs/STATUS.md) for exact revisions and verified results.
+The physical-device path is tracked in
+[docs/IPADOS_PORT.md](docs/IPADOS_PORT.md).
 
 ## Required game input
 
