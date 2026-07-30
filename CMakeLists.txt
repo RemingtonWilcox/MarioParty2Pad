@@ -55,6 +55,47 @@ target_link_libraries(MarioPartyRecompiledCode PUBLIC
     ultramodern
 )
 
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    enable_language(OBJCXX)
+
+    set(MARIO_PARTY_PAD_BUNDLE_ID
+        "com.remington.mariopartypad"
+        CACHE STRING "Bundle identifier for the personal iPad build")
+    set(MARIO_PARTY_PAD_DEVELOPMENT_TEAM
+        ""
+        CACHE STRING "Apple Developer team used to sign the iPad app")
+
+    add_executable(MarioPartyPadIOS MACOSX_BUNDLE
+        src/ios/main.mm
+    )
+
+    target_compile_definitions(MarioPartyPadIOS PRIVATE
+        MARIO_PARTY_RECOMPILED_FUNCTION_COUNT=27741
+    )
+
+    target_link_libraries(MarioPartyPadIOS PRIVATE
+        MarioPartyRecompiledCode
+        "-framework UIKit"
+        "-framework Foundation"
+    )
+
+    set_target_properties(MarioPartyPadIOS PROPERTIES
+        OUTPUT_NAME "Mario Party Pad"
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_INFO_PLIST
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/ios/Info.plist.in"
+        XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic"
+        XCODE_ATTRIBUTE_DEVELOPMENT_TEAM
+            "${MARIO_PARTY_PAD_DEVELOPMENT_TEAM}"
+        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
+            "${MARIO_PARTY_PAD_BUNDLE_ID}"
+        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+        XCODE_ATTRIBUTE_SUPPORTS_MACCATALYST "NO"
+        XCODE_ATTRIBUTE_INSTALL_PATH "$(LOCAL_APPS_DIR)"
+        XCODE_ATTRIBUTE_SKIP_INSTALL "NO"
+    )
+endif()
+
 if(WIN32)
     set(RT64_SOURCE_DIR
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/Zelda64Recomp/lib/rt64"

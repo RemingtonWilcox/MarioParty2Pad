@@ -75,7 +75,7 @@ callbacks. Physical controllers remain the first multiplayer acceptance gate.
 1. Compile the generated CPU and audio-RSP libraries for arm64 iOS.
 2. Compile and unit-test the same-thread arm64 process backend.
 3. Produce iOS Metal shader blobs with host-native tools.
-4. Link an unsigned app that reaches the missing-ROM screen.
+4. Link and install a signed ROM-free shell on the physical iPad.
 5. Import and validate the private ROM through Files.
 6. Reach the title screen with native video and audio on physical hardware.
 7. Verify four-controller assignment, reconnects, and rumble where exposed.
@@ -85,3 +85,12 @@ callbacks. Physical controllers remain the first multiplayer acceptance gate.
 
 Simulator success is useful but does not close the renderer, audio, controller,
 or persistence gates. Those require the physical iPad.
+
+## Device shell
+
+`scripts/Build-and-Install-iPad.sh` configures an arm64 Xcode build, lets Xcode
+manage the development provisioning profile, installs the resulting app with
+`devicectl`, and launches it. The shell deliberately contains no ROM and makes
+its Documents directory visible in Files. It links the same recompiled-code
+target used by the eventual game app, establishing the signing, deployment,
+architecture, and app-container path before renderer integration.
