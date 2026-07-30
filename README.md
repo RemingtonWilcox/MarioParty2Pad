@@ -19,8 +19,10 @@ compile the same game code ahead-of-time for arm64 iPadOS.
 - [x] Compile the generated game code into a native Windows static library.
 - [x] Reach native execution with a diagnostic Windows runtime shell.
 - [x] Submit the first Mario Party display lists and RSP tasks.
-- [ ] Render the first Mario Party frame in a desktop window.
-- [ ] Add the iPadOS app shell, Metal renderer, Files import, audio, and input.
+- [x] Render Mario Party through RT64 in a desktop window.
+- [x] Recompile the audio RSP program and send native audio through SDL.
+- [x] Add keyboard and four-player SDL controller input.
+- [ ] Add the iPadOS app shell, Metal renderer, Files import, and touch input.
 - [ ] Build a ROM-free unsigned `.ipa` and validate it on physical hardware.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and
@@ -52,7 +54,15 @@ must not be committed or distributed.
 
 The upstream source checkouts currently live under `upstream/` and are
 intentionally ignored. The script reapplies our tracked compatibility patch
-when necessary.
+when necessary. The Windows renderer also uses the recursively initialized
+RT64 checkout at `upstream/Zelda64Recomp/lib/rt64`.
+
+Regenerate the CPU and audio-RSP sources after the matching ELF exists:
+
+```powershell
+.\scripts\Generate-RecompiledCode.ps1 `
+    -RomPath "C:\path\to\Mario Party (USA).z64"
+```
 
 ## Compile the Windows runtime probe
 
@@ -73,10 +83,16 @@ The verified outputs are `build/Release/MarioPartyRecompiledCode.lib` and
 ```
 
 The probe validates and privately copies the ROM, starts the recompiled game,
-and reports runtime milestones. A verified ten-second run executes the dynamic
-title overlay and submits hundreds of real display lists and other RSP tasks.
-The current renderer intentionally discards those lists, so this executable is
-an engineering harness rather than a playable build.
+and reports runtime milestones. A verified Release run renders the intro
+through RT64, executes hundreds of recompiled audio tasks, and queues native
+stereo audio through SDL.
+
+Controller support accepts up to four SDL-compatible gamepads. The left stick
+is the N64 stick, the right stick is the C buttons, the left trigger is Z,
+shoulders are L/R, and the face buttons map to A/B plus extra C-up/C-down
+bindings. Player 1 also has a keyboard fallback: arrows for the stick,
+`X`/`Z`/`C` for A/B/Z, `Enter` for Start, `Q`/`E` for L/R, and
+`I`/`J`/`K`/`L` for the C buttons.
 
 ## Licensing boundary
 

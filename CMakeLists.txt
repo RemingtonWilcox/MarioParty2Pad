@@ -56,9 +56,31 @@ target_link_libraries(MarioPartyRecompiledCode PUBLIC
 )
 
 if(WIN32)
+    set(RT64_SOURCE_DIR
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/Zelda64Recomp/lib/rt64"
+        CACHE PATH "Path to the pinned RT64 checkout")
+    if(NOT EXISTS "${RT64_SOURCE_DIR}/CMakeLists.txt")
+        message(FATAL_ERROR
+            "Missing RT64 checkout at ${RT64_SOURCE_DIR}; initialize "
+            "upstream/Zelda64Recomp/lib/rt64 recursively first")
+    endif()
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/generated/rsp/aspMain.cpp")
+        message(FATAL_ERROR
+            "Missing generated/rsp/aspMain.cpp; run RSPRecomp with "
+            "recomp/aspMain.us.toml first")
+    endif()
+
+    set(RT64_STATIC ON CACHE BOOL "" FORCE)
+    set(RT64_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    add_subdirectory("${RT64_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/rt64")
+
     add_executable(MarioPartyPad
+        src/desktop/rt64_renderer.cpp
+        src/desktop/sdl_platform.cpp
         src/desktop/main.cpp
+        generated/rsp/aspMain.cpp
         src/runtime/huprc_fibers.cpp
+        src/runtime/audio_task_bridge.cpp
         src/runtime/register_overlays.cpp
         src/runtime/runtime_bridges.cpp
     )
@@ -68,15 +90,40 @@ if(WIN32)
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/N64Recomp/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/ultramodern/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/librecomp/include"
+        "${RT64_SOURCE_DIR}/src"
+        "${RT64_SOURCE_DIR}/src/contrib"
+        "${RT64_SOURCE_DIR}/src/contrib/D3D12MemoryAllocator/include"
+        "${RT64_SOURCE_DIR}/src/contrib/D3D12MemoryAllocator/src"
+        "${RT64_SOURCE_DIR}/src/contrib/dxc/inc"
+        "${RT64_SOURCE_DIR}/src/contrib/hlslpp/include"
+        "${RT64_SOURCE_DIR}/src/contrib/imgui"
+        "${RT64_SOURCE_DIR}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/include"
+        "${RT64_SOURCE_DIR}/src/contrib/nativefiledialog-extended/src/include"
+        "${RT64_SOURCE_DIR}/src/contrib/Vulkan-Headers/include"
+        "${RT64_SOURCE_DIR}/src/contrib/VulkanMemoryAllocator/include"
+        "${CMAKE_BINARY_DIR}/rt64/src"
     )
 
     target_compile_definitions(MarioPartyPad PRIVATE
         NOMINMAX
     )
 
+    target_link_directories(MarioPartyPad PRIVATE
+        "${RT64_SOURCE_DIR}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64"
+    )
+
     target_link_libraries(MarioPartyPad PRIVATE
         MarioPartyRecompiledCode
+        rt64
         dbghelp
         user32
+    )
+
+    add_custom_command(TARGET MarioPartyPad POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${RT64_SOURCE_DIR}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64/SDL2.dll"
+            "${RT64_SOURCE_DIR}/src/contrib/dxc/bin/x64/dxcompiler.dll"
+            "${RT64_SOURCE_DIR}/src/contrib/dxc/bin/x64/dxil.dll"
+            "$<TARGET_FILE_DIR:MarioPartyPad>"
     )
 endif()

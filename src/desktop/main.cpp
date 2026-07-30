@@ -16,6 +16,11 @@
 #include <DbgHelp.h>
 
 #include "../runtime/register_overlays.hpp"
+#include "../runtime/audio_task_bridge.hpp"
+#include "rt64_renderer.hpp"
+#include "sdl_platform.hpp"
+
+extern RspUcodeFunc aspMain;
 
 namespace {
 constexpr uint64_t mario_party_us_xxh3 = 0x19F905A0CBC9FE8FULL;
@@ -37,7 +42,6 @@ struct AppState {
 
 AppState app_state;
 std::atomic_bool renderer_ready = false;
-std::atomic_uint64_t display_list_count = 0;
 std::atomic_uint64_t rsp_task_count = 0;
 std::atomic_uint64_t game_thread_count = 0;
 
@@ -94,51 +98,6 @@ void on_game_thread_create(uint8_t*, recomp_context* context) {
         static_cast<uint32_t>(context->r4));
 }
 
-class ProbeRenderer final : public ultramodern::renderer::RendererContext {
-public:
-    ProbeRenderer() {
-        setup_result = ultramodern::renderer::SetupResult::Success;
-        chosen_api = ultramodern::renderer::GraphicsApi::Auto;
-    }
-
-    bool valid() override {
-        return true;
-    }
-
-    bool update_config(
-        const ultramodern::renderer::GraphicsConfig&,
-        const ultramodern::renderer::GraphicsConfig&) override {
-        return true;
-    }
-
-    void enable_instant_present() override {}
-
-    void send_dl(const OSTask*) override {
-        const auto count = ++display_list_count;
-        if (count == 1) {
-            std::puts("[probe] Reached the first N64 graphics display list.");
-        }
-    }
-
-    void update_screen() override {}
-    void shutdown() override {}
-
-    uint32_t get_display_framerate() const override {
-        return 60;
-    }
-
-    float get_resolution_scale() const override {
-        return 1.0F;
-    }
-};
-
-std::unique_ptr<ultramodern::renderer::RendererContext> create_probe_renderer(
-    uint8_t*,
-    ultramodern::renderer::WindowHandle,
-    bool) {
-    return std::make_unique<ProbeRenderer>();
-}
-
 RspExitReason run_probe_rsp(uint8_t*, uint32_t) {
     const auto count = ++rsp_task_count;
     if (count == 1) {
@@ -147,7 +106,22 @@ RspExitReason run_probe_rsp(uint8_t*, uint32_t) {
     return RspExitReason::Broke;
 }
 
-RspUcodeFunc* get_probe_rsp_microcode(const OSTask*) {
+RspUcodeFunc* get_probe_rsp_microcode(const OSTask* task) {
+    static std::atomic_bool logged_audio_task = false;
+    if (task->t.type == M_AUDTASK &&
+        !logged_audio_task.exchange(true, std::memory_order_relaxed)) {
+        std::printf(
+            "[rsp] First audio task: ucode=0x%08X size=0x%X data=0x%08X data_size=0x%X.\n",
+            task->t.ucode,
+            task->t.ucode_size,
+            task->t.ucode_data,
+            task->t.ucode_data_size);
+    }
+    if (task->t.type == M_AUDTASK) {
+        ++rsp_task_count;
+        marioparty::restore_audio_command_snapshot(task);
+        return aspMain;
+    }
     return run_probe_rsp;
 }
 
@@ -193,7 +167,7 @@ ultramodern::renderer::WindowHandle create_window(
     state->window = CreateWindowExW(
         0,
         class_name,
-        L"MarioPartyPad - runtime probe",
+        L"MarioPartyPad",
         WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
@@ -215,6 +189,7 @@ ultramodern::renderer::WindowHandle create_window(
 
 void update_gfx(ultramodern::gfx_callbacks_t::gfx_data_t data) {
     auto* state = static_cast<AppState*>(data);
+    marioparty::platform::pump_events();
     MSG message{};
     while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
         if (message.message == WM_QUIT) {
@@ -247,7 +222,8 @@ void update_gfx(ultramodern::gfx_callbacks_t::gfx_data_t data) {
             std::printf(
                 "[probe] Completed %u-second probe: %llu display lists, %llu other RSP tasks.\n",
                 *state->probe_seconds,
-                static_cast<unsigned long long>(display_list_count.load()),
+                static_cast<unsigned long long>(
+                    marioparty::renderer::display_list_count()),
                 static_cast<unsigned long long>(rsp_task_count.load()));
             ultramodern::quit();
         }
@@ -258,8 +234,7 @@ void print_usage() {
     std::puts(
         "Usage: MarioPartyPad.exe --rom <Mario Party (USA).z64> [--probe-seconds <seconds>]\n"
         "\n"
-        "The ROM is validated and copied to the ignored runtime-data directory.\n"
-        "The current renderer is diagnostic only; it proves runtime execution but does not draw the game.");
+        "The ROM is validated and copied to the ignored runtime-data directory.");
 }
 
 std::optional<LaunchOptions> parse_arguments(int argc, char** argv) {
@@ -328,6 +303,10 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
+    if (!marioparty::platform::initialize()) {
+        return EXIT_FAILURE;
+    }
+
     const std::filesystem::path runtime_path =
         std::filesystem::current_path() / "runtime-data";
     std::filesystem::create_directories(runtime_path);
@@ -364,7 +343,11 @@ int main(int argc, char** argv) {
     const recomp::Configuration configuration{
         .project_version = {.major = 0, .minor = 1, .patch = 0, .suffix = "-dev"},
         .rsp_callbacks = {.get_rsp_microcode = get_probe_rsp_microcode},
-        .renderer_callbacks = {.create_render_context = create_probe_renderer},
+        .renderer_callbacks = {
+            .create_render_context = marioparty::renderer::create_rt64_context,
+        },
+        .audio_callbacks = marioparty::platform::audio_callbacks(),
+        .input_callbacks = marioparty::platform::input_callbacks(),
         .gfx_callbacks = {
             .create_gfx = create_gfx,
             .create_window = create_window,
@@ -374,5 +357,6 @@ int main(int argc, char** argv) {
     };
 
     recomp::start(configuration);
+    marioparty::platform::shutdown();
     return EXIT_SUCCESS;
 }

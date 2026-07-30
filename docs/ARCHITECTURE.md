@@ -58,10 +58,10 @@ Host executables:
 - `N64Recomp.exe` converts the game ELF to portable C/C++.
 - `RSPRecomp.exe` converts the game's RSP microcode.
 
-The future `recomp/marioparty.us.toml` will specify the ELF, entrypoint,
-manual functions, stubs, and generated output paths. It should only be
-finalized after inspecting the real generated ELF; guessing section metadata
-would create misleading output.
+`recomp/marioparty.us.toml` specifies the ELF, entrypoint, host replacements,
+stubs, and generated output paths. `recomp/aspMain.us.toml` separately
+recompiles Mario Party's audio RSP program at the IMEM address selected by its
+boot microcode.
 
 ### Runtime
 
@@ -76,13 +76,13 @@ Pinned source: `N64Recomp/N64ModernRuntime`.
 
 ### Rendering
 
-This is the largest new subsystem. N64ModernRuntime recommends RT64, but RT64
-is a desktop Vulkan/Direct3D renderer and is not an iPad Metal backend.
+The Windows baseline now uses pinned RT64 with its Direct3D/Vulkan backends.
+RT64 is not an iPad Metal backend.
 
 Milestones:
 
-1. Use a supported desktop renderer to prove that recompiled game logic,
-   overlays, audio, and input boot correctly.
+1. Use RT64 on desktop to prove that recompiled game logic, overlays, audio,
+   and input boot correctly. This milestone is complete.
 2. Define a renderer boundary that consumes the runtime's RSP/display-list
    tasks without leaking desktop APIs into game code.
 3. Implement the iPad backend with Metal, ahead-of-time CPU code, SDL/UIKit
@@ -118,4 +118,3 @@ shader compilation and is separate from prohibited runtime CPU JIT behavior.
 6. **iOS compile gate:** unsigned arm64 app links on macOS/Xcode.
 7. **Device gate:** Files import and gameplay work on the physical iPad.
 8. **Packaging gate:** reproducible, ROM-free unsigned IPA.
-

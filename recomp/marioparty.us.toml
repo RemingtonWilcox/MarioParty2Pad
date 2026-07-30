@@ -29,4 +29,7 @@ ignored = [
     # Raw PI-register probe for an attached 64DD. The retail cartridge runs
     # without a drive, and host MMIO is not mapped into emulated RDRAM.
     "func_800827C0",
+    # Rebuilt on the host so transient audio command lists are snapshotted
+    # before cooperative guest scheduling can recycle their source buffers.
+    "func_800136C4",
 ]

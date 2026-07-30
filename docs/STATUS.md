@@ -9,6 +9,7 @@ Date: 2026-07-29
 | `mariopartyrd/marioparty` | `26dca4f3cf2dab1839bc1de3579b7227b65b9ee6` | No license file |
 | `N64Recomp/N64Recomp` | `ffb39cdad1da5de07eaaa48bd1db4a89a7986771` | MIT |
 | `N64Recomp/N64ModernRuntime` | `ae1ffbb909d9f93c88c41830deb539f7feef5ed2` | GPL-3.0 |
+| `rt64/rt64` | `23cab603c4f9f4a8b369b38e036f1aa484603878` | MIT |
 | `chrissotraidis/harkinianpad` | `bcc650378bd50c70be3aceb4a4900727e94fa247` | Original integration all-rights-reserved |
 
 ## Local verification
@@ -37,23 +38,29 @@ Date: 2026-07-29
   the runtime's pinned nested N64Recomp gets the equivalent comma fix from
   `patches/n64modernruntime-n64recomp-longjmp.patch`.
 - `MarioPartyPad.exe` now supplies a Win32 shell, game registration, generated
-  section/overlay registration, and diagnostic renderer/RSP callbacks.
+  section/overlay registration, an RT64 renderer, SDL audio, and SDL input.
 - Hudson's `setjmp`/`longjmp` process scheduler is bridged to resumable Windows
   fibers, retaining each process's native host stack across guest yields.
 - Mario Party code DMA now registers the dynamically loaded overlay with
   N64ModernRuntime before indirect function dispatch.
-- A ten-second RelWithDebInfo probe validates the US ROM, enters the recompiled
+- Mario Party's audio ABI program is recompiled from ROM offset `0xB8730` at
+  its boot-selected IMEM address `0x04001080`. The host snapshots the game's
+  transient double-buffered command lists before guest scheduling can recycle
+  them.
+- A fifteen-second Release probe validates the US ROM, enters the recompiled
   entrypoint, starts eight guest threads, and exits cleanly on a timer.
 - Runtime tracing confirmed that Mario Party registers its VI retrace message
   and that N64ModernRuntime repeatedly delivers and consumes it.
-- The verified probe submits 727 N64 graphics display lists and 593 other RSP
-  tasks without a crash.
+- The verified probe renders 1,477 N64 graphics display lists and executes 872
+  recompiled audio RSP tasks without a crash.
+- SDL received the first native 800-frame stereo buffer during the probe.
+- Visual QA showed the rendered Mario Party opening scene and dialogue in the
+  RT64 window.
 
 ## Current gate
 
-The game-code and dynamic-overlay path now advances far enough to submit real
-graphics work. The current callback only counts and discards display lists.
-The next gate is a desktop renderer backend that turns those lists into a
-visible title-screen frame, followed by audio and controller input. iPadOS
-remains the second platform target after the desktop runtime is visibly and
-interactively proven.
+The desktop boot gate now has real video, audio, keyboard input, and four SDL
+controller slots. The next desktop gate is sustained interactive gameplay,
+save verification, and representative board/minigame testing. The iPadOS
+Metal/app-shell work remains the second platform target after that baseline is
+stable.

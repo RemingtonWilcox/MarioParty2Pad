@@ -1,0 +1,378 @@
+#include "sdl_platform.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <mutex>
+#include <vector>
+
+#include <SDL.h>
+
+namespace {
+constexpr uint16_t n64_a = 0x8000;
+constexpr uint16_t n64_b = 0x4000;
+constexpr uint16_t n64_z = 0x2000;
+constexpr uint16_t n64_start = 0x1000;
+constexpr uint16_t n64_d_up = 0x0800;
+constexpr uint16_t n64_d_down = 0x0400;
+constexpr uint16_t n64_d_left = 0x0200;
+constexpr uint16_t n64_d_right = 0x0100;
+constexpr uint16_t n64_l = 0x0020;
+constexpr uint16_t n64_r = 0x0010;
+constexpr uint16_t n64_c_up = 0x0008;
+constexpr uint16_t n64_c_down = 0x0004;
+constexpr uint16_t n64_c_left = 0x0002;
+constexpr uint16_t n64_c_right = 0x0001;
+constexpr int axis_deadzone = 7000;
+
+std::array<SDL_GameController*, 4> controllers{};
+std::mutex controller_mutex;
+
+SDL_AudioDeviceID audio_device = 0;
+SDL_AudioStream* audio_stream = nullptr;
+std::mutex audio_mutex;
+uint32_t input_frequency = 48000;
+uint32_t output_frequency = 48000;
+constexpr uint32_t output_channels = 2;
+
+float normalize_axis(Sint16 value) {
+    const int magnitude = std::abs(static_cast<int>(value));
+    if (magnitude <= axis_deadzone) {
+        return 0.0F;
+    }
+
+    const float normalized =
+        static_cast<float>(magnitude - axis_deadzone) /
+        static_cast<float>(32767 - axis_deadzone);
+    return std::copysign(std::min(normalized, 1.0F), static_cast<float>(value));
+}
+
+void close_disconnected_controllers() {
+    for (auto& controller : controllers) {
+        if (controller != nullptr && !SDL_GameControllerGetAttached(controller)) {
+            SDL_GameControllerClose(controller);
+            controller = nullptr;
+        }
+    }
+}
+
+void open_available_controllers() {
+    close_disconnected_controllers();
+    for (int joystick = 0; joystick < SDL_NumJoysticks(); ++joystick) {
+        if (!SDL_IsGameController(joystick)) {
+            continue;
+        }
+
+        SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(joystick);
+        bool already_open = false;
+        for (SDL_GameController* controller : controllers) {
+            if (controller != nullptr &&
+                SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) ==
+                    instance) {
+                already_open = true;
+                break;
+            }
+        }
+        if (already_open) {
+            continue;
+        }
+
+        auto slot = std::find(controllers.begin(), controllers.end(), nullptr);
+        if (slot == controllers.end()) {
+            break;
+        }
+        *slot = SDL_GameControllerOpen(joystick);
+        if (*slot != nullptr) {
+            std::printf(
+                "[input] Controller %zu connected: %s.\n",
+                static_cast<size_t>(slot - controllers.begin() + 1),
+                SDL_GameControllerName(*slot));
+        }
+    }
+}
+
+void recreate_audio_stream() {
+    if (audio_stream != nullptr) {
+        SDL_FreeAudioStream(audio_stream);
+    }
+    audio_stream = SDL_NewAudioStream(
+        AUDIO_S16SYS,
+        2,
+        static_cast<int>(input_frequency),
+        AUDIO_F32SYS,
+        static_cast<Uint8>(output_channels),
+        static_cast<int>(output_frequency));
+}
+
+void map_gamepad(
+    SDL_GameController* controller,
+    uint16_t& buttons,
+    float& x,
+    float& y) {
+    auto pressed = [controller](SDL_GameControllerButton button) {
+        return SDL_GameControllerGetButton(controller, button) != 0;
+    };
+
+    if (pressed(SDL_CONTROLLER_BUTTON_A)) buttons |= n64_a;
+    if (pressed(SDL_CONTROLLER_BUTTON_X)) buttons |= n64_b;
+    if (pressed(SDL_CONTROLLER_BUTTON_START)) buttons |= n64_start;
+    if (pressed(SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) buttons |= n64_l;
+    if (pressed(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) buttons |= n64_r;
+    if (pressed(SDL_CONTROLLER_BUTTON_DPAD_UP)) buttons |= n64_d_up;
+    if (pressed(SDL_CONTROLLER_BUTTON_DPAD_DOWN)) buttons |= n64_d_down;
+    if (pressed(SDL_CONTROLLER_BUTTON_DPAD_LEFT)) buttons |= n64_d_left;
+    if (pressed(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) buttons |= n64_d_right;
+    if (pressed(SDL_CONTROLLER_BUTTON_Y)) buttons |= n64_c_up;
+    if (pressed(SDL_CONTROLLER_BUTTON_B)) buttons |= n64_c_down;
+
+    if (SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT) >
+        8000) {
+        buttons |= n64_z;
+    }
+
+    const Sint16 right_x =
+        SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX);
+    const Sint16 right_y =
+        SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTY);
+    if (right_x < -16000) buttons |= n64_c_left;
+    if (right_x > 16000) buttons |= n64_c_right;
+    if (right_y < -16000) buttons |= n64_c_up;
+    if (right_y > 16000) buttons |= n64_c_down;
+
+    x = normalize_axis(
+        SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX));
+    y = -normalize_axis(
+        SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY));
+}
+
+void map_keyboard(uint16_t& buttons, float& x, float& y) {
+    if (GetAsyncKeyState('X') & 0x8000) buttons |= n64_a;
+    if (GetAsyncKeyState('Z') & 0x8000) buttons |= n64_b;
+    if (GetAsyncKeyState('C') & 0x8000) buttons |= n64_z;
+    if (GetAsyncKeyState(VK_RETURN) & 0x8000) buttons |= n64_start;
+    if (GetAsyncKeyState('Q') & 0x8000) buttons |= n64_l;
+    if (GetAsyncKeyState('E') & 0x8000) buttons |= n64_r;
+    if (GetAsyncKeyState('I') & 0x8000) buttons |= n64_c_up;
+    if (GetAsyncKeyState('K') & 0x8000) buttons |= n64_c_down;
+    if (GetAsyncKeyState('J') & 0x8000) buttons |= n64_c_left;
+    if (GetAsyncKeyState('L') & 0x8000) buttons |= n64_c_right;
+
+    if (GetAsyncKeyState(VK_LEFT) & 0x8000) x -= 1.0F;
+    if (GetAsyncKeyState(VK_RIGHT) & 0x8000) x += 1.0F;
+    if (GetAsyncKeyState(VK_UP) & 0x8000) y += 1.0F;
+    if (GetAsyncKeyState(VK_DOWN) & 0x8000) y -= 1.0F;
+}
+}
+
+bool marioparty::platform::initialize() {
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+
+    if (SDL_Init(SDL_INIT_GAMECONTROLLER | SDL_INIT_AUDIO) != 0) {
+        std::fprintf(stderr, "SDL initialization failed: %s\n", SDL_GetError());
+        return false;
+    }
+
+    SDL_AudioSpec desired{};
+    desired.freq = static_cast<int>(output_frequency);
+    desired.format = AUDIO_F32SYS;
+    desired.channels = static_cast<Uint8>(output_channels);
+    desired.samples = 0x200;
+    audio_device = SDL_OpenAudioDevice(nullptr, 0, &desired, nullptr, 0);
+    if (audio_device == 0) {
+        std::fprintf(stderr, "SDL audio initialization failed: %s\n", SDL_GetError());
+        return false;
+    }
+
+    recreate_audio_stream();
+    if (audio_stream == nullptr) {
+        std::fprintf(stderr, "SDL audio stream creation failed: %s\n", SDL_GetError());
+        return false;
+    }
+
+    SDL_PauseAudioDevice(audio_device, 0);
+    {
+        std::scoped_lock lock{controller_mutex};
+        open_available_controllers();
+    }
+    return true;
+}
+
+void marioparty::platform::shutdown() {
+    {
+        std::scoped_lock lock{controller_mutex};
+        for (auto& controller : controllers) {
+            if (controller != nullptr) {
+                SDL_GameControllerClose(controller);
+                controller = nullptr;
+            }
+        }
+    }
+    {
+        std::scoped_lock lock{audio_mutex};
+        if (audio_stream != nullptr) {
+            SDL_FreeAudioStream(audio_stream);
+            audio_stream = nullptr;
+        }
+        if (audio_device != 0) {
+            SDL_CloseAudioDevice(audio_device);
+            audio_device = 0;
+        }
+    }
+    SDL_Quit();
+}
+
+void marioparty::platform::pump_events() {
+    SDL_PumpEvents();
+    std::scoped_lock lock{controller_mutex};
+    open_available_controllers();
+}
+
+void marioparty::platform::poll_input() {
+    std::scoped_lock lock{controller_mutex};
+    close_disconnected_controllers();
+}
+
+bool marioparty::platform::get_input(
+    int controller,
+    uint16_t* buttons,
+    float* x,
+    float* y) {
+    if (controller < 0 || controller >= static_cast<int>(controllers.size())) {
+        return false;
+    }
+
+    uint16_t mapped_buttons = 0;
+    float mapped_x = 0.0F;
+    float mapped_y = 0.0F;
+    {
+        std::scoped_lock lock{controller_mutex};
+        if (controllers[controller] != nullptr) {
+            map_gamepad(
+                controllers[controller],
+                mapped_buttons,
+                mapped_x,
+                mapped_y);
+        } else if (controller != 0) {
+            return false;
+        }
+    }
+
+    if (controller == 0) {
+        map_keyboard(mapped_buttons, mapped_x, mapped_y);
+    }
+    *buttons = mapped_buttons;
+    *x = std::clamp(mapped_x, -1.0F, 1.0F);
+    *y = std::clamp(mapped_y, -1.0F, 1.0F);
+    return true;
+}
+
+void marioparty::platform::set_rumble(int controller, bool enabled) {
+    if (controller < 0 || controller >= static_cast<int>(controllers.size())) {
+        return;
+    }
+    std::scoped_lock lock{controller_mutex};
+    if (controllers[controller] != nullptr) {
+        SDL_GameControllerRumble(
+            controllers[controller],
+            enabled ? 0xFFFF : 0,
+            enabled ? 0xFFFF : 0,
+            enabled ? 250 : 0);
+    }
+}
+
+ultramodern::input::connected_device_info_t
+marioparty::platform::get_connected_device_info(int controller) {
+    const bool keyboard = controller == 0;
+    bool gamepad = false;
+    if (controller >= 0 && controller < static_cast<int>(controllers.size())) {
+        std::scoped_lock lock{controller_mutex};
+        gamepad = controllers[controller] != nullptr;
+    }
+    return {
+        .connected_device =
+            keyboard || gamepad
+                ? ultramodern::input::Device::Controller
+                : ultramodern::input::Device::None,
+        .connected_pak = gamepad
+            ? ultramodern::input::Pak::RumblePak
+            : ultramodern::input::Pak::None,
+    };
+}
+
+void marioparty::platform::queue_samples(int16_t* samples, size_t sample_count) {
+    std::scoped_lock lock{audio_mutex};
+    if (audio_stream == nullptr || audio_device == 0 || sample_count < 2) {
+        return;
+    }
+
+    static bool logged_first_buffer = false;
+    if (!logged_first_buffer) {
+        logged_first_buffer = true;
+        std::printf(
+            "[audio] SDL received the first native buffer (%zu stereo samples).\n",
+            sample_count / 2);
+    }
+
+    static std::vector<int16_t> swapped;
+    swapped.resize(sample_count);
+    for (size_t index = 0; index + 1 < sample_count; index += 2) {
+        swapped[index] = samples[index + 1];
+        swapped[index + 1] = samples[index];
+    }
+
+    SDL_AudioStreamPut(
+        audio_stream,
+        swapped.data(),
+        static_cast<int>(sample_count * sizeof(int16_t)));
+    const int available = SDL_AudioStreamAvailable(audio_stream);
+    if (available <= 0) {
+        return;
+    }
+
+    static std::vector<uint8_t> converted;
+    converted.resize(static_cast<size_t>(available));
+    const int received =
+        SDL_AudioStreamGet(audio_stream, converted.data(), available);
+    if (received > 0) {
+        SDL_QueueAudio(audio_device, converted.data(), received);
+    }
+}
+
+size_t marioparty::platform::get_frames_remaining() {
+    std::scoped_lock lock{audio_mutex};
+    if (audio_device == 0) {
+        return 0;
+    }
+    const uint64_t output_frames =
+        SDL_GetQueuedAudioSize(audio_device) /
+        (output_channels * sizeof(float));
+    return static_cast<size_t>(
+        output_frames * input_frequency / output_frequency);
+}
+
+void marioparty::platform::set_frequency(uint32_t frequency) {
+    std::scoped_lock lock{audio_mutex};
+    input_frequency = frequency;
+    recreate_audio_stream();
+}
+
+ultramodern::audio_callbacks_t marioparty::platform::audio_callbacks() {
+    return {
+        .queue_samples = queue_samples,
+        .get_frames_remaining = get_frames_remaining,
+        .set_frequency = set_frequency,
+    };
+}
+
+ultramodern::input::callbacks_t marioparty::platform::input_callbacks() {
+    return {
+        .poll_input = poll_input,
+        .get_input = get_input,
+        .set_rumble = set_rumble,
+        .get_connected_device_info = get_connected_device_info,
+    };
+}
