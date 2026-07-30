@@ -60,6 +60,26 @@ static void updateRuntimeStatus(const char *status) {
 
 @implementation MarioPartyPadViewController
 
+- (void)updateMetalDrawableSize {
+    if (![self.view.layer isKindOfClass:CAMetalLayer.class]) {
+        return;
+    }
+
+    UIScreen *screen = self.view.window.screen ?: UIScreen.mainScreen;
+    const CGFloat scale = screen.scale;
+    const CGSize viewSize = self.view.bounds.size;
+    const CGSize drawableSize = CGSizeMake(
+        round(viewSize.width * scale),
+        round(viewSize.height * scale));
+
+    self.view.contentScaleFactor = scale;
+    CAMetalLayer *metalLayer = (CAMetalLayer *)self.view.layer;
+    metalLayer.contentsScale = scale;
+    if (!CGSizeEqualToSize(metalLayer.drawableSize, drawableSize)) {
+        metalLayer.drawableSize = drawableSize;
+    }
+}
+
 - (void)toggleControllerPanel {
     self.controllerPanel.hidden = !self.controllerPanel.hidden;
     [self updateDiagnostics];
@@ -266,7 +286,8 @@ static void updateRuntimeStatus(const char *status) {
     CAMetalLayer *metalLayer = (CAMetalLayer *)self.view.layer;
     metalLayer.opaque = YES;
     metalLayer.framebufferOnly = NO;
-    metalLayer.contentsScale = UIScreen.mainScreen.scale;
+    metalLayer.presentsWithTransaction = NO;
+    [self updateMetalDrawableSize];
     mario_party_ios_start(
         rom.fileSystemRepresentation,
         documents.fileSystemRepresentation,
@@ -275,12 +296,31 @@ static void updateRuntimeStatus(const char *status) {
         updateRuntimeStatus);
 }
 
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    [self updateMetalDrawableSize];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self setNeedsStatusBarAppearanceUpdate];
+    [self updateMetalDrawableSize];
+}
+
 - (void)dealloc {
     [self.diagnosticTimer invalidate];
 }
 
+- (BOOL)prefersStatusBarHidden {
+    return YES;
+}
+
 - (BOOL)prefersHomeIndicatorAutoHidden {
     return YES;
+}
+
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeAll;
 }
 
 @end
