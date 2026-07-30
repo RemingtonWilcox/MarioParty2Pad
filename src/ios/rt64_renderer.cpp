@@ -13,6 +13,7 @@
 
 namespace {
 std::atomic_uint64_t submitted_display_lists = 0;
+std::atomic_uint64_t presented_frames = 0;
 
 uint8_t dmem[0x1000]{};
 uint8_t imem[0x1000]{};
@@ -132,6 +133,9 @@ public:
             std::puts(
                 "[renderer] RT64 received the first iPad display list.");
         }
+        last_task_data = task->t.data_ptr & 0x3FFFFFF;
+        last_task_size = task->t.data_size;
+        last_ucode = task->t.ucode & 0x3FFFFFF;
 
         application->state->rsp->reset();
         application->interpreter->loadUCodeGBI(
@@ -146,6 +150,37 @@ public:
     }
 
     void update_screen() override {
+        const uint64_t frame = ++presented_frames;
+        const auto* vi = ultramodern::renderer::get_vi_regs();
+        const uint32_t origin = vi->VI_ORIGIN_REG;
+        const uint32_t width = vi->VI_WIDTH_REG;
+        const uint32_t status = vi->VI_STATUS_REG;
+        if (frame > 1 &&
+            (origin != previous_vi_origin ||
+             width != previous_vi_width ||
+             status != previous_vi_status)) {
+            ++vi_transition_count;
+        }
+        previous_vi_origin = origin;
+        previous_vi_width = width;
+        previous_vi_status = status;
+
+        if (frame == 1 || frame % 300 == 0) {
+            std::printf(
+                "[renderer-diag] frame=%llu dl=%llu vi-origin=%08X "
+                "vi-width=%u vi-status=%08X transitions=%llu "
+                "task-data=%06X task-size=%u ucode=%06X\n",
+                static_cast<unsigned long long>(frame),
+                static_cast<unsigned long long>(
+                    submitted_display_lists.load()),
+                origin,
+                width,
+                status,
+                static_cast<unsigned long long>(vi_transition_count),
+                last_task_data,
+                last_task_size,
+                last_ucode);
+        }
         application->updateScreen();
     }
 
@@ -165,6 +200,13 @@ public:
 
 private:
     std::unique_ptr<RT64::Application> application;
+    uint32_t previous_vi_origin = 0;
+    uint32_t previous_vi_width = 0;
+    uint32_t previous_vi_status = 0;
+    uint32_t last_task_data = 0;
+    uint32_t last_task_size = 0;
+    uint32_t last_ucode = 0;
+    uint64_t vi_transition_count = 0;
 };
 }
 

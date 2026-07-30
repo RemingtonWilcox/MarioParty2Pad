@@ -104,5 +104,15 @@ four-player input assignment, and EEPROM save persistence on the iPad.
 - A clean 10-second Windows probe started nine native game threads, submitted
   622 display lists, ran 590 non-graphics RSP tasks, and queued the first
   640-frame native stereo audio buffer.
-- The next gate is compiling the MP2-selected arm64 iPad target and validating
-  it on the physical device.
+- The MP2-selected arm64 target builds, signs, installs, and launches as
+  `com.remington.marioparty2pad` on the physical iPad.
+- An in-app diagnostics panel reports four independent Bluetooth controller
+  slots with live N64 buttons and analog-stick values without consuming input.
+- Audio telemetry records queue depth, empty-queue observations, producer gaps,
+  and sample-rate changes. Identical sample-rate requests no longer rebuild the
+  SDL conversion stream.
+- Matching Windows and iPad renderer telemetry records display-list counts,
+  VI register transitions, and the most recent graphics task so scene-specific
+  RT64 Metal artifacts can be compared against the desktop backend.
+- The next gate is a physical two-to-four-controller test and a captured
+  reproduction of the map-selection/star-location audio and graphics artifacts.

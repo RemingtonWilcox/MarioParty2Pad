@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -41,6 +43,22 @@ std::mutex audio_mutex;
 uint32_t input_frequency = 48000;
 uint32_t output_frequency = 48000;
 constexpr uint32_t output_channels = 2;
+uint64_t audio_buffers_queued = 0;
+uint64_t audio_frames_queued = 0;
+uint64_t audio_empty_queue_observations = 0;
+uint64_t audio_maximum_queue_gap_ms = 0;
+uint32_t audio_minimum_queued_frames = std::numeric_limits<uint32_t>::max();
+uint32_t audio_maximum_queued_frames = 0;
+std::chrono::steady_clock::time_point previous_audio_queue_time{};
+std::chrono::steady_clock::time_point previous_audio_report_time{};
+
+uint32_t queued_audio_frames() {
+    if (audio_device == 0) {
+        return 0;
+    }
+    return SDL_GetQueuedAudioSize(audio_device) /
+        (output_channels * sizeof(float));
+}
 
 float normalize_axis(Sint16 value) {
     const int magnitude = std::abs(static_cast<int>(value));
@@ -380,6 +398,32 @@ marioparty::platform::get_connected_device_info(int controller) {
     };
 }
 
+std::array<marioparty::platform::ControllerDiagnostics, 4>
+marioparty::platform::controller_diagnostics() {
+    std::array<ControllerDiagnostics, 4> result{};
+    std::scoped_lock lock{controller_mutex};
+    for (size_t index = 0; index < controllers.size(); ++index) {
+        auto* controller = controllers[index].controller;
+        if (controller == nullptr ||
+            !SDL_GameControllerGetAttached(controller)) {
+            continue;
+        }
+
+        auto& diagnostic = result[index];
+        diagnostic.connected = true;
+        if (const char* name = SDL_GameControllerName(controller);
+            name != nullptr) {
+            diagnostic.name = name;
+        }
+        map_gamepad(
+            controller,
+            diagnostic.buttons,
+            diagnostic.x,
+            diagnostic.y);
+    }
+    return result;
+}
+
 void marioparty::platform::queue_samples(int16_t* samples, size_t sample_count) {
     std::scoped_lock lock{audio_mutex};
     constexpr size_t maximum_n64_audio_samples = 0x10000;
@@ -401,6 +445,20 @@ void marioparty::platform::queue_samples(int16_t* samples, size_t sample_count) 
             "[audio] SDL received the first native buffer (%zu stereo samples).\n",
             sample_count / 2);
     }
+
+    const auto now = std::chrono::steady_clock::now();
+    const uint32_t queued_before = queued_audio_frames();
+    if (queued_before == 0 && audio_buffers_queued != 0) {
+        ++audio_empty_queue_observations;
+    }
+    if (previous_audio_queue_time.time_since_epoch().count() != 0) {
+        const auto gap = std::chrono::duration_cast<std::chrono::milliseconds>(
+            now - previous_audio_queue_time);
+        audio_maximum_queue_gap_ms = std::max<uint64_t>(
+            audio_maximum_queue_gap_ms,
+            static_cast<uint64_t>(std::max<int64_t>(gap.count(), 0)));
+    }
+    previous_audio_queue_time = now;
 
     static std::vector<int16_t> swapped;
     swapped.resize(sample_count);
@@ -425,6 +483,34 @@ void marioparty::platform::queue_samples(int16_t* samples, size_t sample_count) 
     if (received > 0) {
         SDL_QueueAudio(audio_device, converted.data(), received);
     }
+
+    ++audio_buffers_queued;
+    audio_frames_queued += sample_count / 2;
+    const uint32_t queued_after = queued_audio_frames();
+    audio_minimum_queued_frames =
+        std::min(audio_minimum_queued_frames, queued_before);
+    audio_maximum_queued_frames =
+        std::max(audio_maximum_queued_frames, queued_after);
+
+    if (previous_audio_report_time.time_since_epoch().count() == 0) {
+        previous_audio_report_time = now;
+    } else if (now - previous_audio_report_time >= std::chrono::seconds{5}) {
+        std::printf(
+            "[audio-diag] buffers=%llu frames=%llu queue=%u min=%u max=%u "
+            "empty=%llu max-gap-ms=%llu input-hz=%u output-hz=%u\n",
+            static_cast<unsigned long long>(audio_buffers_queued),
+            static_cast<unsigned long long>(audio_frames_queued),
+            queued_after,
+            audio_minimum_queued_frames == std::numeric_limits<uint32_t>::max()
+                ? 0
+                : audio_minimum_queued_frames,
+            audio_maximum_queued_frames,
+            static_cast<unsigned long long>(audio_empty_queue_observations),
+            static_cast<unsigned long long>(audio_maximum_queue_gap_ms),
+            input_frequency,
+            output_frequency);
+        previous_audio_report_time = now;
+    }
 }
 
 size_t marioparty::platform::get_frames_remaining() {
@@ -448,8 +534,34 @@ size_t marioparty::platform::get_frames_remaining() {
 
 void marioparty::platform::set_frequency(uint32_t frequency) {
     std::scoped_lock lock{audio_mutex};
+    if (frequency == input_frequency && audio_stream != nullptr) {
+        std::printf(
+            "[audio-diag] Ignored unchanged %u Hz input frequency request.\n",
+            frequency);
+        return;
+    }
     input_frequency = frequency;
     recreate_audio_stream();
+    std::printf("[audio-diag] Input frequency changed to %u Hz.\n", frequency);
+}
+
+marioparty::platform::AudioDiagnostics
+marioparty::platform::audio_diagnostics() {
+    std::scoped_lock lock{audio_mutex};
+    return {
+        .buffers_queued = audio_buffers_queued,
+        .frames_queued = audio_frames_queued,
+        .empty_queue_observations = audio_empty_queue_observations,
+        .maximum_queue_gap_ms = audio_maximum_queue_gap_ms,
+        .queued_frames = queued_audio_frames(),
+        .minimum_queued_frames =
+            audio_minimum_queued_frames == std::numeric_limits<uint32_t>::max()
+                ? 0
+                : audio_minimum_queued_frames,
+        .maximum_queued_frames = audio_maximum_queued_frames,
+        .input_frequency = input_frequency,
+        .output_frequency = output_frequency,
+    };
 }
 
 ultramodern::audio_callbacks_t marioparty::platform::audio_callbacks() {
