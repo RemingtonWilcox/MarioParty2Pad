@@ -17,13 +17,16 @@ cmake -S "$ROOT" -B "$BUILD_DIR" -GXcode \
     -DMARIO_PARTY_PAD_DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
     -DMARIO_PARTY_PAD_BUNDLE_ID="$BUNDLE_ID"
 
-cmake --build "$BUILD_DIR" \
-    --target MarioPartyPadIOS \
-    --config Release -- \
+xcodebuild \
+    -project "$BUILD_DIR/MarioPartyPad.xcodeproj" \
+    -scheme MarioPartyPadIOS \
+    -configuration Release \
     -destination "platform=iOS,id=$DEVICE_ID" \
     DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
     CODE_SIGN_STYLE=Automatic \
-    -allowProvisioningUpdates
+    -allowProvisioningUpdates \
+    -allowProvisioningDeviceRegistration \
+    build
 
 APP="$BUILD_DIR/Release-iphoneos/Mario Party Pad.app"
 test -d "$APP"
