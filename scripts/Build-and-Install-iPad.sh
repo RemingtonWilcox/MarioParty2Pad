@@ -25,7 +25,7 @@ if ! grep -q "RT64_PREGENERATED_SHADER_DIR" "$RT64_DIR/CMakeLists.txt"; then
     patch -d "$RT64_DIR" -p1 < "$RT64_PATCH"
 fi
 
-if [[ "$(find "$SHADER_DIR" -name '*.metal.c' 2>/dev/null | wc -l | tr -d ' ')" -lt 56 ]]; then
+if [[ "$(find -L "$SHADER_DIR" -name '*.metal.c' 2>/dev/null | wc -l | tr -d ' ')" -lt 56 ]]; then
     "$ROOT/scripts/Build-RT64-iOS-Shaders.sh"
 fi
 
