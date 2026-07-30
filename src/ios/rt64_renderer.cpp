@@ -99,14 +99,20 @@ public:
         application->userConfig.developerMode = developer_mode;
         application->userConfig.graphicsAPI =
             RT64::UserConfiguration::GraphicsAPI::Metal;
+        // WindowIntegerScale rounds the 2048-pixel iPad height up to a 9x
+        // internal N64 render target (2880x2160). MP2's framebuffer-heavy
+        // board previews and star flyovers do not need that much bandwidth.
+        // Render at a stable 4x and let the final pass scale to the display.
         application->userConfig.resolution =
-            RT64::UserConfiguration::Resolution::WindowIntegerScale;
+            RT64::UserConfiguration::Resolution::Manual;
+        application->userConfig.resolutionMultiplier = 4.0;
+        application->userConfig.downsampleMultiplier = 1;
         application->userConfig.aspectRatio =
             RT64::UserConfiguration::AspectRatio::Original;
         application->userConfig.extAspectRatio =
             RT64::UserConfiguration::AspectRatio::Original;
         application->userConfig.displayBuffering =
-            RT64::UserConfiguration::DisplayBuffering::Triple;
+            RT64::UserConfiguration::DisplayBuffering::Double;
 
         setup_result = map_setup_result(application->setup(0));
         chosen_api = ultramodern::renderer::GraphicsApi::Metal;

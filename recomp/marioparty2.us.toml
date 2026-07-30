@@ -26,4 +26,7 @@ ignored = [
     "HuPrcCall",
     # Host implementation registers dynamically loaded overlay code.
     "HuRomDmaCodeRead",
+    # Rebuilt on the host so MP2's transient double-buffered audio command
+    # lists remain valid until the asynchronous RSP task consumes them.
+    "func_8001679C_1739C",
 ]

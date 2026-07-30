@@ -64,6 +64,7 @@ target_include_directories(MarioPartyRecompiledCode PRIVATE
 
 if(MSVC)
     target_compile_options(MarioPartyRecompiledCode PRIVATE
+        /MP8     # generated translation units are independent
         /FS      # serialize writes to the target PDB during parallel builds
         /wd4100  # unreferenced formal parameter
         /wd4189  # initialized but unreferenced local
@@ -211,6 +212,9 @@ if(WIN32)
     set(RT64_STATIC ON CACHE BOOL "" FORCE)
     set(RT64_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
     add_subdirectory("${RT64_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/rt64")
+    if(MSVC)
+        target_compile_options(rt64 PRIVATE /MP8 /FS)
+    endif()
 
     add_executable(${PARTYPAD_DESKTOP_TARGET}
         src/desktop/rt64_renderer.cpp

@@ -111,6 +111,14 @@ four-player input assignment, and EEPROM save persistence on the iPad.
 - Audio telemetry records queue depth, empty-queue observations, producer gaps,
   and sample-rate changes. Identical sample-rate requests no longer rebuild the
   SDL conversion stream.
+- MP2's own audio-task constructor is replaced with a host bridge that
+  snapshots both transient command buffers into isolated 64 KiB slots before
+  the guest scheduler can recycle them. A 20-second warm regression processed
+  1,190 audio RSP tasks with every observed command list snapshotted.
+- The iPad renderer now uses a fixed 4x internal resolution and double
+  buffering. The prior automatic mode rounded the 2048-pixel display height up
+  to a wasteful 9x N64 render target, which overloaded framebuffer-heavy board
+  previews and star flyovers.
 - Matching Windows and iPad renderer telemetry records display-list counts,
   VI register transitions, and the most recent graphics task so scene-specific
   RT64 Metal artifacts can be compared against the desktop backend.
