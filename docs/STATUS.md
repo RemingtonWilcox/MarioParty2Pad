@@ -63,15 +63,27 @@ Date: 2026-07-29
 - Xcode 26.3 successfully compiled all 142 generated translation units and
   N64ModernRuntime for a physical `iphoneos` arm64 target. The resulting
   `libMarioPartyRecompiledCode.a` is a 9.5 MiB arm64 archive with 144 objects.
+- The native iPad app now boots Mario Party's recompiled entrypoint on physical
+  hardware, creates an RT64 Metal swap chain on a UIKit `CAMetalLayer`, and
+  processes the game's real display lists.
+- All 56 RT64 shaders are precompiled for `air64-apple-ios16.0` and embedded in
+  the arm64 iPhoneOS static library. The complete signed app installs and
+  launches through Xcode without AltStore.
+- SDL's iOS backends provide native audio and four Bluetooth controller slots.
+  Physical-device verification detected an Xbox Wireless Controller as Player
+  1 and queued the first 800-frame stereo N64 buffer.
+- The iOS audio latency report is capped to one VI interval so Mario Party's
+  signed 16-bit buffer request cannot underflow when iOS temporarily reports a
+  larger host queue.
 - The pinned SLJIT Apple allocator needed a missing no-op write/execute guard
   definition to compile for iOS. Live code mods remain unused; removing the
   live-recompiler subsystem entirely is required before a distribution build.
 
 ## Current gate
 
-The desktop boot gate now has real video, audio, keyboard input, four SDL
+The desktop boot gate has real video, audio, keyboard input, four SDL
 controller slots, one-click private-ROM discovery, and a correctly sized
-512-byte EEPROM save at `runtime-data/saves/marioparty.us.bin`. The next
-desktop gate is representative board/minigame and multiplayer testing. The iPadOS
-Metal/app-shell work remains the second platform target after that baseline is
-stable.
+512-byte EEPROM save at `runtime-data/saves/marioparty.us.bin`. The physical
+iPad gate now has native Metal video, audio, and Bluetooth controller discovery.
+The remaining verification gate is representative board/minigame play,
+four-player input assignment, and EEPROM save persistence on the iPad.

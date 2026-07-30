@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import <QuartzCore/CAMetalLayer.h>
 
 #include "game_runtime.hpp"
 
@@ -6,8 +7,20 @@
 #define MARIO_PARTY_RECOMPILED_FUNCTION_COUNT 0
 #endif
 
+@interface MarioPartyMetalView : UIView
+@end
+
+@implementation MarioPartyMetalView
+
++ (Class)layerClass {
+    return CAMetalLayer.class;
+}
+
+@end
+
 @interface MarioPartyPadViewController : UIViewController
 @property(nonatomic, strong) UILabel *statusLabel;
+@property(nonatomic, strong) UIStackView *diagnosticStack;
 @end
 
 static __weak MarioPartyPadViewController *activeViewController;
@@ -16,10 +29,25 @@ static void updateRuntimeStatus(const char *status) {
     NSString *message = [NSString stringWithUTF8String:status];
     dispatch_async(dispatch_get_main_queue(), ^{
         activeViewController.statusLabel.text = message;
+        if ([message hasPrefix:@"Starting the real recompiled"]) {
+            [UIView animateWithDuration:0.35
+                animations:^{
+                    activeViewController.diagnosticStack.alpha = 0.0;
+                }
+                completion:^(BOOL finished) {
+                    (void)finished;
+                    activeViewController.diagnosticStack.hidden = YES;
+                }];
+        }
     });
 }
 
 @implementation MarioPartyPadViewController
+
+- (void)loadView {
+    self.view = [[MarioPartyMetalView alloc]
+        initWithFrame:UIScreen.mainScreen.bounds];
+}
 
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -47,7 +75,7 @@ static void updateRuntimeStatus(const char *status) {
 
     UILabel *next = [[UILabel alloc] init];
     next.translatesAutoresizingMaskIntoConstraints = NO;
-    next.text = @"Executing the real game headlessly; Metal video comes next.";
+    next.text = @"Loading the native Metal renderer…";
     next.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
     next.font = [UIFont systemFontOfSize:16.0];
     next.textAlignment = NSTextAlignmentCenter;
@@ -55,6 +83,7 @@ static void updateRuntimeStatus(const char *status) {
 
     UIStackView *stack = [[UIStackView alloc]
         initWithArrangedSubviews:@[title, self.statusLabel, next]];
+    self.diagnosticStack = stack;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentFill;
@@ -78,9 +107,15 @@ static void updateRuntimeStatus(const char *status) {
         YES).firstObject;
     NSString *rom =
         [documents stringByAppendingPathComponent:@"marioparty.us.z64"];
+    CAMetalLayer *metalLayer = (CAMetalLayer *)self.view.layer;
+    metalLayer.opaque = YES;
+    metalLayer.framebufferOnly = NO;
+    metalLayer.contentsScale = UIScreen.mainScreen.scale;
     mario_party_ios_start(
         rom.fileSystemRepresentation,
         documents.fileSystemRepresentation,
+        (__bridge void *)self.view,
+        (__bridge void *)metalLayer,
         updateRuntimeStatus);
 }
 

@@ -1,0 +1,354 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fc06930..56c1822 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -3,9 +3,16 @@ project(rt64 LANGUAGES C CXX)
+ set(CMAKE_CXX_STANDARD 17)
+ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+ 
++set(RT64_IOS OFF)
++if (CMAKE_SYSTEM_NAME STREQUAL "iOS")
++    set(RT64_IOS ON)
++endif()
++
+ if (APPLE)
+     enable_language(OBJC OBJCXX)
+-    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15")
++    if (NOT RT64_IOS)
++        set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15")
++    endif()
+ endif()
+ 
+ option(RT64_STATIC "Build RT64 as a static library" OFF)
+@@ -16,6 +23,8 @@ if (${RT64_BUILD_EXAMPLES})
+ endif()
+ 
+ option(RT64_SDL_WINDOW_VULKAN "Build RT64 to expect an SDL Window outside of Windows" OFF)
++set(RT64_PREGENERATED_SHADER_DIR "" CACHE PATH
++    "Directory containing host-generated RT64 shader C blobs")
+ 
+ if (NOT ${RT64_STATIC})
+     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+@@ -70,9 +79,15 @@ set(ZSTD_LEGACY_SUPPORT OFF)
+ set(ZSTD_BUILD_STATIC ON)
+ set(ZSTD_BUILD_SHARED OFF)
+ 
+-add_subdirectory(src/tools/file_to_c)
++if (NOT RT64_PREGENERATED_SHADER_DIR)
++    add_subdirectory(src/tools/file_to_c)
++endif()
+ add_subdirectory(src/contrib/re-spirv)
+-add_subdirectory(src/contrib/nativefiledialog-extended)
++if (RT64_IOS)
++    add_library(nfd INTERFACE)
++else()
++    add_subdirectory(src/contrib/nativefiledialog-extended)
++endif()
+ add_subdirectory(src/contrib/zstd/build/cmake)
+ 
+ if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+@@ -108,6 +123,12 @@ set (DXC_GS_OPTS "${DXC_COMMON_OPTS}" "-E" "GSMain" "-T gs_6_3")
+ set (DXC_RT_OPTS "${DXC_COMMON_OPTS}" "-D" "RT_SHADER" "-T" "lib_6_3" "-fspv-target-env=vulkan1.1spirv1.4" "-fspv-extension=SPV_KHR_ray_tracing" "-fspv-extension=SPV_EXT_descriptor_indexing")
+ 
+ function(build_shader_spirv_impl TARGETOBJ FILENAME TARGET_NAME OUTNAME)
++    if (RT64_PREGENERATED_SHADER_DIR)
++        file(RELATIVE_PATH SHADER_RELATIVE "${CMAKE_BINARY_DIR}" "${OUTNAME}")
++        target_sources(${TARGETOBJ} PRIVATE
++            "${RT64_PREGENERATED_SHADER_DIR}/${SHADER_RELATIVE}.spirv.c")
++        return()
++    endif()
+     add_custom_command(OUTPUT ${OUTNAME}.spv
+         COMMAND ${DXC} ${DXC_SPV_OPTS} ${ARGN} ${FILENAME} /Fo ${OUTNAME}.spv
+         DEPENDS ${FILENAME})
+@@ -130,6 +151,12 @@ function(build_shader_dxil_impl TARGETOBJ FILENAME TARGET_NAME OUTNAME)
+ endfunction()
+ 
+ function(build_shader_msl_impl TARGETOBJ FILENAME TARGET_NAME OUTNAME)
++    if (RT64_PREGENERATED_SHADER_DIR)
++        file(RELATIVE_PATH SHADER_RELATIVE "${CMAKE_BINARY_DIR}" "${OUTNAME}")
++        target_sources(${TARGETOBJ} PRIVATE
++            "${RT64_PREGENERATED_SHADER_DIR}/${SHADER_RELATIVE}.metal.c")
++        return()
++    endif()
+     add_custom_command(OUTPUT ${OUTNAME}.spv
+             COMMAND ${DXC} ${DXC_SPV_OPTS} ${ARGN} ${FILENAME} /Fo ${OUTNAME}.spv
+             DEPENDS ${FILENAME})
+@@ -235,6 +262,12 @@ function(preprocess_shader TARGETOBJ SHADERNAME)
+     set(OUTNAME "${CMAKE_BINARY_DIR}/${SHADERNAME}")
+     cmake_path(GET SHADERNAME STEM TARGET_NAME)
+     cmake_path(GET OUTNAME PARENT_PATH OUTPUT_DIR)
++    if (RT64_PREGENERATED_SHADER_DIR)
++        file(RELATIVE_PATH SHADER_RELATIVE "${CMAKE_BINARY_DIR}" "${OUTNAME}")
++        target_sources(${TARGETOBJ} PRIVATE
++            "${RT64_PREGENERATED_SHADER_DIR}/${SHADER_RELATIVE}.rw.c")
++        return()
++    endif()
+     preprocess(${FILENAME} ${OUTNAME}.rw ${DXC_COMMON_OPTS})
+     add_custom_command(OUTPUT ${OUTNAME}.rw.c
+         COMMAND file_to_c ${OUTNAME}.rw ${TARGET_NAME}Text ${OUTNAME}.rw.c ${OUTNAME}.rw.h
+@@ -279,7 +312,15 @@ function(build_ray_shader TARGETOBJ SHADERNAME)
+ endfunction()
+ 
+ # Point cmake at src/contrib/mupen64plus-win32-deps/SDL2-2.26.3 for SDL2 on windows, look for an installed package on other systems
+-if (WIN32)
++if (TARGET SDL2::SDL2-static)
++    set(SDL2_LIBRARIES SDL2::SDL2-static)
++    get_target_property(SDL2_INCLUDE_DIRS SDL2::SDL2-static
++        INTERFACE_INCLUDE_DIRECTORIES)
++elseif (TARGET SDL2-static)
++    set(SDL2_LIBRARIES SDL2-static)
++    get_target_property(SDL2_INCLUDE_DIRS SDL2-static
++        INTERFACE_INCLUDE_DIRECTORIES)
++elseif (WIN32)
+     set(SDL2_INCLUDE_DIRS "${PROJECT_SOURCE_DIR}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/include")
+     set(SDL2_LIBRARIES "SDL2" "SDL2main")
+     link_directories("${PROJECT_SOURCE_DIR}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
+@@ -446,14 +487,22 @@ add_subdirectory(src/tools/texture_packer)
+ 
+ # Add any Apple-specific source files and libraries
+ if (APPLE)
+-    add_subdirectory(src/tools/spirv_cross_msl)
++    if (NOT RT64_PREGENERATED_SHADER_DIR)
++        add_subdirectory(src/tools/spirv_cross_msl)
++    endif()
+ 
+     target_sources(rt64 PRIVATE
+         "${PROJECT_SOURCE_DIR}/src/metal/rt64_metal.cpp"
+         "${PROJECT_SOURCE_DIR}/src/apple/rt64_apple.mm"
+     )
+     target_include_directories(rt64 PRIVATE "${PROJECT_SOURCE_DIR}/src/contrib/metal-cpp")
+-    target_link_libraries(rt64 "-framework Metal -framework QuartzCore -framework CoreGraphics")
++    target_link_libraries(rt64
++        "-framework Metal"
++        "-framework QuartzCore"
++        "-framework CoreGraphics")
++    if (RT64_IOS)
++        target_link_libraries(rt64 "-framework UIKit")
++    endif()
+ endif()
+ 
+ # Add any Windows-specific source files and libraries
+@@ -553,6 +602,10 @@ build_pixel_shader(  rt64 "src/shaders/Im3DPS.hlsl")
+ build_pixel_shader(  rt64 "src/shaders/PostProcessPS.hlsl")
+ 
+ target_include_directories(rt64 PRIVATE ${CMAKE_BINARY_DIR}/src)
++if (RT64_PREGENERATED_SHADER_DIR)
++    target_include_directories(rt64 PRIVATE
++        "${RT64_PREGENERATED_SHADER_DIR}/src")
++endif()
+ 
+ if (RT64_BUILD_EXAMPLES)
+     add_executable(rhi_test "examples/rt64_render_interface.cpp" "examples/rhi_test.cpp")
+diff --git a/src/apple/rt64_apple.mm b/src/apple/rt64_apple.mm
+index 9ef49c6..940145d 100644
+--- a/src/apple/rt64_apple.mm
++++ b/src/apple/rt64_apple.mm
+@@ -1,6 +1,12 @@
+ #include "rt64_apple.h"
+ 
++#include <TargetConditionals.h>
++
++#if TARGET_OS_IOS
++#import <UIKit/UIKit.h>
++#else
+ #import <AppKit/AppKit.h>
++#endif
+ #import <Foundation/Foundation.h>
+ 
+ const char* GetHomeDirectory() {
+@@ -13,6 +19,10 @@ CocoaWindow::CocoaWindow(void* window)
+     : windowHandle(window), cachedRefreshRate(0) {
+     cachedAttributes = {0, 0, 0, 0};
+ 
++#if TARGET_OS_IOS
++    updateWindowAttributesInternal(true);
++    updateRefreshRateInternal(true);
++#else
+     if ([NSThread isMainThread]) {
+         NSWindow *nsWindow = (__bridge NSWindow *)windowHandle;
+         NSRect contentFrame = [[nsWindow contentView] frame];
+@@ -29,12 +39,24 @@ CocoaWindow::CocoaWindow(void* window)
+         updateWindowAttributesInternal(true);
+         updateRefreshRateInternal(true);
+     }
++#endif
+ }
+ 
+ CocoaWindow::~CocoaWindow() {}
+ 
+ void CocoaWindow::updateWindowAttributesInternal(bool forceSync) {
+     auto updateBlock = ^{
++#if TARGET_OS_IOS
++        UIView *view = (__bridge UIView *)windowHandle;
++        const CGRect frame = view.bounds;
++        const CGFloat scale = view.contentScaleFactor;
++
++        std::lock_guard<std::mutex> lock(attributesMutex);
++        cachedAttributes.x = 0;
++        cachedAttributes.y = 0;
++        cachedAttributes.width = (int)(frame.size.width * scale);
++        cachedAttributes.height = (int)(frame.size.height * scale);
++#else
+         NSWindow *nsWindow = (__bridge NSWindow *)windowHandle;
+         NSRect contentFrame = [[nsWindow contentView] frame];
+         
+@@ -43,6 +65,7 @@ void CocoaWindow::updateWindowAttributesInternal(bool forceSync) {
+         cachedAttributes.y = contentFrame.origin.y;
+         cachedAttributes.width = contentFrame.size.width;
+         cachedAttributes.height = contentFrame.size.height;
++#endif
+     };
+     
+     if (forceSync) {
+@@ -54,11 +77,16 @@ void CocoaWindow::updateWindowAttributesInternal(bool forceSync) {
+ 
+ void CocoaWindow::updateRefreshRateInternal(bool forceSync) {
+     auto updateBlock = ^{
++#if TARGET_OS_IOS
++        UIScreen *screen = [(__bridge UIView *)windowHandle window].screen;
++        cachedRefreshRate.store((int)screen.maximumFramesPerSecond);
++#else
+         NSWindow *nsWindow = (__bridge NSWindow *)windowHandle;
+         NSScreen *screen = [nsWindow screen];
+         if (@available(macOS 12.0, *)) {
+             cachedRefreshRate.store((int)[screen maximumFramesPerSecond]);
+         }
++#endif
+     };
+     
+     if (forceSync) {
+@@ -69,6 +97,13 @@ void CocoaWindow::updateRefreshRateInternal(bool forceSync) {
+ }
+ 
+ void CocoaWindow::getWindowAttributes(CocoaWindowAttributes* attributes) const {
++#if TARGET_OS_IOS
++    {
++        std::lock_guard<std::mutex> lock(attributesMutex);
++        *attributes = cachedAttributes;
++    }
++    const_cast<CocoaWindow*>(this)->updateWindowAttributesInternal(false);
++#else
+     if ([NSThread isMainThread]) {
+         NSWindow *nsWindow = (__bridge NSWindow *)windowHandle;
+         NSRect contentFrame = [[nsWindow contentView] frame];
+@@ -90,9 +125,15 @@ void CocoaWindow::getWindowAttributes(CocoaWindowAttributes* attributes) const {
+ 
+         const_cast<CocoaWindow*>(this)->updateWindowAttributesInternal(false);
+     }
++#endif
+ }
+ 
+ int CocoaWindow::getRefreshRate() const {
++#if TARGET_OS_IOS
++    const int rate = cachedRefreshRate.load();
++    const_cast<CocoaWindow*>(this)->updateRefreshRateInternal(false);
++    return rate;
++#else
+     if ([NSThread isMainThread]) {
+         NSWindow *nsWindow = (__bridge NSWindow *)windowHandle;
+         NSScreen *screen = [nsWindow screen];
+@@ -111,9 +152,11 @@ int CocoaWindow::getRefreshRate() const {
+ 
+         return rate;
+     }
++#endif
+ }
+ 
+ void CocoaWindow::toggleFullscreen() {
++#if !TARGET_OS_IOS
+     if ([NSThread isMainThread]) {
+         NSWindow *nsWindow = (__bridge NSWindow *)windowHandle;
+         [nsWindow toggleFullScreen:NULL];
+@@ -123,4 +166,5 @@ void CocoaWindow::toggleFullscreen() {
+             [nsWindow toggleFullScreen:NULL];
+         });
+     }
++#endif
+ }
+diff --git a/src/gui/rt64_file_dialog.cpp b/src/gui/rt64_file_dialog.cpp
+index c36b024..b0d39e1 100644
+--- a/src/gui/rt64_file_dialog.cpp
++++ b/src/gui/rt64_file_dialog.cpp
+@@ -7,13 +7,39 @@
+ #include <atomic>
+ #include <cassert>
+ 
++#if defined(__APPLE__)
++#include <TargetConditionals.h>
++#else
++#define TARGET_OS_IOS 0
++#endif
++
++#if !TARGET_OS_IOS
+ #include <nfd.h>
++#endif
+ 
+ namespace RT64 {
+     // FileDialog
+ 
+     std::atomic<bool> FileDialog::isOpen = false;
+ 
++#if TARGET_OS_IOS
++    void FileDialog::initialize() {}
++    void FileDialog::finish() {}
++
++    std::filesystem::path FileDialog::getDirectoryPath() {
++        return {};
++    }
++
++    std::filesystem::path FileDialog::getOpenFilename(
++        const std::vector<FileFilter>&) {
++        return {};
++    }
++
++    std::filesystem::path FileDialog::getSaveFilename(
++        const std::vector<FileFilter>&) {
++        return {};
++    }
++#else
+     void FileDialog::initialize() {
+         NFD_Init();
+     }
+@@ -77,4 +103,5 @@ namespace RT64 {
+         isOpen = false;
+         return path;
+     }
+-};
+\ No newline at end of file
++#endif
++};
+diff --git a/src/metal/rt64_metal.cpp b/src/metal/rt64_metal.cpp
+index 0d88e46..bce15e9 100644
+--- a/src/metal/rt64_metal.cpp
++++ b/src/metal/rt64_metal.cpp
+@@ -6,6 +6,7 @@
+ #include <Metal/Metal.hpp>
+ #include <QuartzCore/QuartzCore.hpp>
+ #include <CoreFoundation/CoreFoundation.h>
++#include <TargetConditionals.h>
+ 
+ #include <algorithm>
+ #include <xxHash/xxh3.h>
+@@ -1604,7 +1605,8 @@ namespace RT64 {
+     // MetalSwapChain
+ 
+     MetalSwapChain::MetalSwapChain(MetalCommandQueue *commandQueue, const RenderWindow renderWindow, uint32_t textureCount, const RenderFormat format) {
+-        this->layer = static_cast<CA::MetalLayer*>(renderWindow.view);
++        this->layer =
++            static_cast<CA::MetalLayer*>(renderWindow.view)->retain();
+         layer->setDevice(commandQueue->device->mtl);
+         layer->setPixelFormat(mapPixelFormat(format));
+ 
+@@ -3131,7 +3133,12 @@ namespace RT64 {
+ 
+     bool MetalInterface::isValid() const {
+         // check if Metal is available and we support bindless textures: GPUFamilyMac2 or GPUFamilyApple6
++#if TARGET_OS_IOS
++        return device != nullptr &&
++            device->supportsFamily(MTL::GPUFamilyApple6);
++#else
+         return MTL::CopyAllDevices()->count() > 0 && (device->supportsFamily(MTL::GPUFamilyMac2) || device->supportsFamily(MTL::GPUFamilyApple6));
++#endif
+     }
+ 
+     void MetalInterface::createResolvePipelineState() {

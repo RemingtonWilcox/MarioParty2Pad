@@ -196,6 +196,7 @@ void map_gamepad(
         SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY));
 }
 
+#if defined(_WIN32)
 void map_keyboard(uint16_t& buttons, float& x, float& y) {
     if (GetAsyncKeyState('X') & 0x8000) buttons |= n64_a;
     if (GetAsyncKeyState('Z') & 0x8000) buttons |= n64_b;
@@ -213,9 +214,13 @@ void map_keyboard(uint16_t& buttons, float& x, float& y) {
     if (GetAsyncKeyState(VK_UP) & 0x8000) y += 1.0F;
     if (GetAsyncKeyState(VK_DOWN) & 0x8000) y -= 1.0F;
 }
+#endif
 }
 
 bool marioparty::platform::initialize() {
+#if defined(__APPLE__)
+    SDL_SetMainReady();
+#endif
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE, "1");
@@ -248,8 +253,12 @@ bool marioparty::platform::initialize() {
         std::scoped_lock lock{controller_mutex};
         open_available_controllers();
     }
+#if defined(_WIN32)
     std::puts(
         "[input] Player 1 keyboard fallback active; gamepads use slots 1-4.");
+#else
+    std::puts("[input] Bluetooth gamepads use player slots 1-4.");
+#endif
     return true;
 }
 
@@ -285,7 +294,9 @@ void marioparty::platform::pump_events() {
 }
 
 void marioparty::platform::poll_input() {
+    SDL_GameControllerUpdate();
     std::scoped_lock lock{controller_mutex};
+    open_available_controllers();
     close_disconnected_controllers();
 }
 
@@ -309,14 +320,23 @@ bool marioparty::platform::get_input(
                 mapped_buttons,
                 mapped_x,
                 mapped_y);
-        } else if (controller != 0) {
+        }
+#if defined(_WIN32)
+        else if (controller != 0) {
             return false;
         }
+#else
+        else {
+            return false;
+        }
+#endif
     }
 
+#if defined(_WIN32)
     if (controller == 0) {
         map_keyboard(mapped_buttons, mapped_x, mapped_y);
     }
+#endif
     *buttons = mapped_buttons;
     *x = std::clamp(mapped_x, -1.0F, 1.0F);
     *y = std::clamp(mapped_y, -1.0F, 1.0F);
@@ -339,7 +359,11 @@ void marioparty::platform::set_rumble(int controller, bool enabled) {
 
 ultramodern::input::connected_device_info_t
 marioparty::platform::get_connected_device_info(int controller) {
+#if defined(_WIN32)
     const bool keyboard = controller == 0;
+#else
+    const bool keyboard = false;
+#endif
     bool gamepad = false;
     if (controller >= 0 && controller < static_cast<int>(controllers.size())) {
         std::scoped_lock lock{controller_mutex};
@@ -358,7 +382,15 @@ marioparty::platform::get_connected_device_info(int controller) {
 
 void marioparty::platform::queue_samples(int16_t* samples, size_t sample_count) {
     std::scoped_lock lock{audio_mutex};
+    constexpr size_t maximum_n64_audio_samples = 0x10000;
     if (audio_stream == nullptr || audio_device == 0 || sample_count < 2) {
+        return;
+    }
+    if (sample_count > maximum_n64_audio_samples) {
+        std::fprintf(
+            stderr,
+            "[audio] Dropped invalid native buffer size: %zu samples.\n",
+            sample_count);
         return;
     }
 
@@ -403,8 +435,15 @@ size_t marioparty::platform::get_frames_remaining() {
     const uint64_t output_frames =
         SDL_GetQueuedAudioSize(audio_device) /
         (output_channels * sizeof(float));
-    return static_cast<size_t>(
-        output_frames * input_frequency / output_frequency);
+    const uint64_t input_frames =
+        output_frames * input_frequency / output_frequency;
+
+    // Mario Party subtracts this value from its next signed 16-bit frame
+    // request. iOS can briefly report more queued SDL frames than the game's
+    // own target, which wraps that request negative. Report at most one VI of
+    // latency so the game keeps generating valid, low-latency buffers.
+    const uint64_t one_vi = std::max<uint64_t>(input_frequency / 60, 1);
+    return static_cast<size_t>(std::min(input_frames, one_vi));
 }
 
 void marioparty::platform::set_frequency(uint32_t frequency) {

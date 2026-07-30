@@ -59,6 +59,30 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     enable_language(OBJCXX)
     enable_language(ASM)
 
+    include(FetchContent)
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    set(SDL_TEST OFF CACHE BOOL "" FORCE)
+    set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+    set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+    set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+    FetchContent_Declare(SDL2
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+        GIT_TAG release-2.32.10
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(SDL2)
+
+    set(RT64_SOURCE_DIR
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/Zelda64Recomp/lib/rt64"
+        CACHE PATH "Path to the pinned RT64 checkout")
+    set(RT64_STATIC ON CACHE BOOL "" FORCE)
+    set(RT64_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(RT64_PREGENERATED_SHADER_DIR
+        "${CMAKE_CURRENT_SOURCE_DIR}/build-rt64-ios-shaders"
+        CACHE PATH "Host-generated RT64 iPhoneOS shader blobs" FORCE)
+    add_subdirectory("${RT64_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/rt64-ios")
+
     set(MARIO_PARTY_PAD_BUNDLE_ID
         "com.remington.mariopartypad"
         CACHE STRING "Bundle identifier for the personal iPad build")
@@ -69,6 +93,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     add_executable(MarioPartyPadIOS MACOSX_BUNDLE
         src/ios/main.mm
         src/ios/game_runtime.cpp
+        src/ios/rt64_renderer.cpp
+        src/desktop/sdl_platform.cpp
         generated/rsp/aspMain.cpp
         src/runtime/audio_task_bridge.cpp
         src/runtime/register_overlays.cpp
@@ -95,11 +121,23 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/N64Recomp/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/ultramodern/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/librecomp/include"
+        "${RT64_SOURCE_DIR}/src"
+        "${RT64_SOURCE_DIR}/src/contrib"
+        "${RT64_SOURCE_DIR}/src/contrib/D3D12MemoryAllocator/include"
+        "${RT64_SOURCE_DIR}/src/contrib/D3D12MemoryAllocator/src"
+        "${RT64_SOURCE_DIR}/src/contrib/dxc/inc"
+        "${RT64_SOURCE_DIR}/src/contrib/hlslpp/include"
+        "${RT64_SOURCE_DIR}/src/contrib/imgui"
+        "${RT64_SOURCE_DIR}/src/contrib/Vulkan-Headers/include"
+        "${RT64_SOURCE_DIR}/src/contrib/VulkanMemoryAllocator/include"
+        "${CMAKE_BINARY_DIR}/rt64-ios/src"
     )
 
     target_link_libraries(MarioPartyPadIOS PRIVATE
         MarioPartyHuPrcIOS
         MarioPartyRecompiledCode
+        rt64
+        SDL2::SDL2-static
         "-framework UIKit"
         "-framework Foundation"
     )

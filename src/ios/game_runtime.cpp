@@ -17,6 +17,8 @@
 
 #include "../runtime/audio_task_bridge.hpp"
 #include "../runtime/register_overlays.hpp"
+#include "../desktop/sdl_platform.hpp"
+#include "rt64_renderer.hpp"
 
 extern RspUcodeFunc aspMain;
 
@@ -68,58 +70,10 @@ RspUcodeFunc* get_rsp_microcode(const OSTask* task) {
     return run_null_rsp;
 }
 
-class HeadlessRenderer final
-    : public ultramodern::renderer::RendererContext {
-public:
-    HeadlessRenderer() {
-        setup_result = ultramodern::renderer::SetupResult::Success;
-        chosen_api = ultramodern::renderer::GraphicsApi::Metal;
-    }
-
-    bool valid() override {
-        return true;
-    }
-
-    bool update_config(
-        const ultramodern::renderer::GraphicsConfig&,
-        const ultramodern::renderer::GraphicsConfig&) override {
-        return true;
-    }
-
-    void enable_instant_present() override {}
-
-    void send_dl(const OSTask*) override {
-        static std::atomic_bool reported = false;
-        if (!reported.exchange(true, std::memory_order_relaxed)) {
-            report_status(
-                "First Mario Party display list reached the iPad renderer.");
-        }
-    }
-
-    void update_screen() override {}
-    void shutdown() override {}
-
-    uint32_t get_display_framerate() const override {
-        return 60;
-    }
-
-    float get_resolution_scale() const override {
-        return 1.0F;
-    }
-};
-
-std::unique_ptr<ultramodern::renderer::RendererContext>
-create_headless_renderer(
-    uint8_t*,
-    ultramodern::renderer::WindowHandle,
-    bool) {
-    return std::make_unique<HeadlessRenderer>();
-}
-
 void on_renderer_ready() {
     renderer_ready_time = std::chrono::steady_clock::now();
     renderer_ready.store(true, std::memory_order_release);
-    report_status("Headless runtime renderer initialized.");
+    report_status("Native Metal renderer initialized.");
 }
 
 void update_runtime(void*) {
@@ -152,7 +106,11 @@ const char* rom_error_message(recomp::RomValidationError error) {
     return "Unknown ROM validation error.";
 }
 
-void run_runtime(std::filesystem::path rom, std::filesystem::path data) {
+void run_runtime(
+    std::filesystem::path rom,
+    std::filesystem::path data,
+    void* render_view,
+    void* metal_layer) {
     std::filesystem::create_directories(data);
     recomp::register_config_path(data);
 
@@ -180,8 +138,12 @@ void run_runtime(std::filesystem::path rom, std::filesystem::path data) {
     }
 
     report_status("Mario Party USA ROM validated on iPad.");
+    if (!marioparty::platform::initialize()) {
+        report_status("Could not initialize iPad audio and controllers.");
+        return;
+    }
+    report_status("iPad audio and Bluetooth controller support initialized.");
 
-    static int window_token;
     const recomp::Configuration configuration{
         .project_version = {
             .major = 0,
@@ -190,14 +152,17 @@ void run_runtime(std::filesystem::path rom, std::filesystem::path data) {
             .suffix = "-ios-dev",
         },
         .window_handle = {
-            .window = &window_token,
-            .view = &window_token,
+            .window = render_view,
+            .view = metal_layer,
         },
         .rsp_callbacks = {
             .get_rsp_microcode = get_rsp_microcode,
         },
+        .audio_callbacks = marioparty::platform::audio_callbacks(),
+        .input_callbacks = marioparty::platform::input_callbacks(),
         .renderer_callbacks = {
-            .create_render_context = create_headless_renderer,
+            .create_render_context =
+                marioparty::renderer::create_rt64_context,
         },
         .gfx_callbacks = {
             .update_gfx = update_runtime,
@@ -214,8 +179,11 @@ void run_runtime(std::filesystem::path rom, std::filesystem::path data) {
 extern "C" bool mario_party_ios_start(
     const char* rom_path,
     const char* data_path,
+    void* render_view,
+    void* metal_layer,
     MarioPartyStatusCallback callback) {
     if (rom_path == nullptr || data_path == nullptr ||
+        render_view == nullptr || metal_layer == nullptr ||
         runtime_started.exchange(true, std::memory_order_acq_rel)) {
         return false;
     }
@@ -224,7 +192,9 @@ extern "C" bool mario_party_ios_start(
     std::thread(
         run_runtime,
         std::filesystem::path{rom_path},
-        std::filesystem::path{data_path})
+        std::filesystem::path{data_path},
+        render_view,
+        metal_layer)
         .detach();
     return true;
 }
