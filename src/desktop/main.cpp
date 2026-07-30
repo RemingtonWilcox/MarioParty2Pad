@@ -1,4 +1,5 @@
 #include <atomic>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -232,9 +233,42 @@ void update_gfx(ultramodern::gfx_callbacks_t::gfx_data_t data) {
 
 void print_usage() {
     std::puts(
-        "Usage: MarioPartyPad.exe --rom <Mario Party (USA).z64> [--probe-seconds <seconds>]\n"
+        "Usage: MarioPartyPad.exe [--rom <Mario Party (USA).z64>] [--probe-seconds <seconds>]\n"
         "\n"
-        "The ROM is validated and copied to the ignored runtime-data directory.");
+        "Without --rom, the app uses runtime-data/marioparty.us.z64 when present.");
+}
+
+std::optional<std::filesystem::path> find_private_rom() {
+    std::array<std::filesystem::path, 3> candidates{
+        std::filesystem::current_path() / "runtime-data" / "marioparty.us.z64",
+        std::filesystem::path{},
+        std::filesystem::path{},
+    };
+
+    std::array<wchar_t, MAX_PATH> executable_path{};
+    const DWORD executable_length = GetModuleFileNameW(
+        nullptr,
+        executable_path.data(),
+        static_cast<DWORD>(executable_path.size()));
+    if (executable_length != 0 && executable_length < executable_path.size()) {
+        const auto executable_directory =
+            std::filesystem::path{
+                std::wstring_view{executable_path.data(), executable_length}}
+                .parent_path();
+        candidates[1] =
+            executable_directory / "runtime-data" / "marioparty.us.z64";
+        candidates[2] =
+            executable_directory / ".." / ".." / "runtime-data" /
+            "marioparty.us.z64";
+    }
+
+    for (const auto& candidate : candidates) {
+        if (!candidate.empty() &&
+            std::filesystem::is_regular_file(candidate)) {
+            return std::filesystem::weakly_canonical(candidate);
+        }
+    }
+    return std::nullopt;
 }
 
 std::optional<LaunchOptions> parse_arguments(int argc, char** argv) {
@@ -261,8 +295,14 @@ std::optional<LaunchOptions> parse_arguments(int argc, char** argv) {
     }
 
     if (!options.rom_path.has_value()) {
-        std::fputs("A legally acquired Mario Party USA ROM is required via --rom.\n", stderr);
-        return std::nullopt;
+        options.rom_path = find_private_rom();
+        if (!options.rom_path.has_value()) {
+            std::fputs(
+                "A legally acquired Mario Party USA ROM is required via --rom "
+                "or runtime-data/marioparty.us.z64.\n",
+                stderr);
+            return std::nullopt;
+        }
     }
 
     return options;
@@ -307,11 +347,23 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    const std::filesystem::path runtime_path =
+    std::filesystem::path runtime_path =
         std::filesystem::current_path() / "runtime-data";
+    if (options->rom_path->filename() == "marioparty.us.z64" &&
+        options->rom_path->parent_path().filename() == "runtime-data") {
+        runtime_path = options->rom_path->parent_path();
+    }
     std::filesystem::create_directories(runtime_path);
     recomp::register_config_path(runtime_path);
-    std::puts("[probe] Runtime data path registered.");
+    std::printf(
+        "[runtime] ROM: %s\n",
+        options->rom_path->string().c_str());
+    std::printf(
+        "[runtime] Data: %s\n",
+        runtime_path.string().c_str());
+    std::printf(
+        "[save] EEPROM: %s\n",
+        (runtime_path / "saves" / "marioparty.us.bin").string().c_str());
 
     const recomp::GameEntry mario_party{
         .rom_hash = mario_party_us_xxh3,

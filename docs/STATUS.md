@@ -59,8 +59,9 @@ Date: 2026-07-29
 
 ## Current gate
 
-The desktop boot gate now has real video, audio, keyboard input, and four SDL
-controller slots. The next desktop gate is sustained interactive gameplay,
-save verification, and representative board/minigame testing. The iPadOS
+The desktop boot gate now has real video, audio, keyboard input, four SDL
+controller slots, one-click private-ROM discovery, and a correctly sized
+512-byte EEPROM save at `runtime-data/saves/marioparty.us.bin`. The next
+desktop gate is representative board/minigame and multiplayer testing. The iPadOS
 Metal/app-shell work remains the second platform target after that baseline is
 stable.

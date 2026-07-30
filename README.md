@@ -64,7 +64,7 @@ Regenerate the CPU and audio-RSP sources after the matching ELF exists:
     -RomPath "C:\path\to\Mario Party (USA).z64"
 ```
 
-## Compile the Windows runtime probe
+## Build and play on Windows
 
 After the matching ELF and recompiler output exist under `generated/`:
 
@@ -74,7 +74,21 @@ cmake --build build --config Release --target MarioPartyPad -j 8
 ```
 
 The verified outputs are `build/Release/MarioPartyRecompiledCode.lib` and
-`build/Release/MarioPartyPad.exe`. Run a bounded diagnostic session with:
+`build/Release/MarioPartyPad.exe`.
+
+After the ROM has been validated and privately copied to
+`runtime-data/marioparty.us.z64`, launch the game by double-clicking
+`build/Release/MarioPartyPad.exe` or run:
+
+```powershell
+.\build\Release\MarioPartyPad.exe
+```
+
+The executable finds the private ROM relative to either the project or itself,
+so it does not depend on the terminal's current directory. EEPROM progress is
+kept in `runtime-data/saves/marioparty.us.bin`.
+
+Run a bounded diagnostic session with:
 
 ```powershell
 .\scripts\Run-RuntimeProbe.ps1 `
