@@ -57,6 +57,7 @@ target_link_libraries(MarioPartyRecompiledCode PUBLIC
 
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     enable_language(OBJCXX)
+    enable_language(ASM)
 
     set(MARIO_PARTY_PAD_BUNDLE_ID
         "com.remington.mariopartypad"
@@ -67,6 +68,17 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
 
     add_executable(MarioPartyPadIOS MACOSX_BUNDLE
         src/ios/main.mm
+    )
+
+    add_library(MarioPartyHuPrcIOS STATIC
+        src/runtime/arm64_context.S
+        src/runtime/huprc_arm64.cpp
+    )
+
+    target_include_directories(MarioPartyHuPrcIOS PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/generated/RecompiledFuncs"
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/N64Recomp/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/librecomp/include"
     )
 
     target_compile_definitions(MarioPartyPadIOS PRIVATE
