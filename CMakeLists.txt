@@ -68,6 +68,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
 
     add_executable(MarioPartyPadIOS MACOSX_BUNDLE
         src/ios/main.mm
+        src/ios/game_runtime.cpp
+        generated/rsp/aspMain.cpp
+        src/runtime/audio_task_bridge.cpp
+        src/runtime/register_overlays.cpp
+        src/runtime/runtime_bridges.cpp
     )
 
     add_library(MarioPartyHuPrcIOS STATIC
@@ -85,7 +90,15 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
         MARIO_PARTY_RECOMPILED_FUNCTION_COUNT=27741
     )
 
+    target_include_directories(MarioPartyPadIOS PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/generated/RecompiledFuncs"
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/N64Recomp/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/ultramodern/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/librecomp/include"
+    )
+
     target_link_libraries(MarioPartyPadIOS PRIVATE
+        MarioPartyHuPrcIOS
         MarioPartyRecompiledCode
         "-framework UIKit"
         "-framework Foundation"

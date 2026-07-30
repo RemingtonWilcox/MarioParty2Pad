@@ -1,11 +1,23 @@
 #import <UIKit/UIKit.h>
 
+#include "game_runtime.hpp"
+
 #ifndef MARIO_PARTY_RECOMPILED_FUNCTION_COUNT
 #define MARIO_PARTY_RECOMPILED_FUNCTION_COUNT 0
 #endif
 
 @interface MarioPartyPadViewController : UIViewController
+@property(nonatomic, strong) UILabel *statusLabel;
 @end
+
+static __weak MarioPartyPadViewController *activeViewController;
+
+static void updateRuntimeStatus(const char *status) {
+    NSString *message = [NSString stringWithUTF8String:status];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        activeViewController.statusLabel.text = message;
+    });
+}
 
 @implementation MarioPartyPadViewController
 
@@ -21,27 +33,28 @@
     title.font = [UIFont boldSystemFontOfSize:42.0];
     title.textAlignment = NSTextAlignmentCenter;
 
-    UILabel *status = [[UILabel alloc] init];
-    status.translatesAutoresizingMaskIntoConstraints = NO;
-    status.text = [NSString stringWithFormat:
-        @"Native iPad shell is running\n%d recompiled game functions ready",
+    activeViewController = self;
+    self.statusLabel = [[UILabel alloc] init];
+    self.statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.statusLabel.text = [NSString stringWithFormat:
+        @"Native iPad runtime ready\n%d recompiled game functions",
         MARIO_PARTY_RECOMPILED_FUNCTION_COUNT];
-    status.textColor = UIColor.whiteColor;
-    status.font = [UIFont systemFontOfSize:22.0 weight:UIFontWeightSemibold];
-    status.textAlignment = NSTextAlignmentCenter;
-    status.numberOfLines = 0;
+    self.statusLabel.textColor = UIColor.whiteColor;
+    self.statusLabel.font =
+        [UIFont systemFontOfSize:22.0 weight:UIFontWeightSemibold];
+    self.statusLabel.textAlignment = NSTextAlignmentCenter;
+    self.statusLabel.numberOfLines = 0;
 
     UILabel *next = [[UILabel alloc] init];
     next.translatesAutoresizingMaskIntoConstraints = NO;
-    next.text =
-        @"Next up: same-thread process scheduler + RT64 Metal renderer";
+    next.text = @"Executing the real game headlessly; Metal video comes next.";
     next.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
     next.font = [UIFont systemFontOfSize:16.0];
     next.textAlignment = NSTextAlignmentCenter;
     next.numberOfLines = 0;
 
     UIStackView *stack = [[UIStackView alloc]
-        initWithArrangedSubviews:@[title, status, next]];
+        initWithArrangedSubviews:@[title, self.statusLabel, next]];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentFill;
@@ -58,6 +71,17 @@
             constraintLessThanOrEqualToAnchor:self.view.trailingAnchor
             constant:-48.0],
     ]];
+
+    NSString *documents = NSSearchPathForDirectoriesInDomains(
+        NSDocumentDirectory,
+        NSUserDomainMask,
+        YES).firstObject;
+    NSString *rom =
+        [documents stringByAppendingPathComponent:@"marioparty.us.z64"];
+    mario_party_ios_start(
+        rom.fileSystemRepresentation,
+        documents.fileSystemRepresentation,
+        updateRuntimeStatus);
 }
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
