@@ -47,13 +47,17 @@ Date: 2026-07-29
   its boot-selected IMEM address `0x04001080`. The host snapshots the game's
   transient double-buffered command lists before guest scheduling can recycle
   them.
-- A fifteen-second Release probe validates the US ROM, enters the recompiled
+- Two no-argument probes launched successfully from both the project directory
+  and the executable directory while resolving the same private ROM and save.
+- An eight-second Release regression probe validates the US ROM, enters the recompiled
   entrypoint, starts eight guest threads, and exits cleanly on a timer.
 - Runtime tracing confirmed that Mario Party registers its VI retrace message
   and that N64ModernRuntime repeatedly delivers and consumes it.
 - The verified probe renders 1,477 N64 graphics display lists and executes 872
   recompiled audio RSP tasks without a crash.
 - SDL received the first native 800-frame stereo buffer during the probe.
+- Controller hot-plugging retains player slots by Windows device path when a
+  disconnected controller returns, with connection and disconnection logs.
 - Visual QA showed the rendered Mario Party opening scene and dialogue in the
   RT64 window.
 

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include <SDL.h>
@@ -26,7 +27,12 @@ constexpr uint16_t n64_c_left = 0x0002;
 constexpr uint16_t n64_c_right = 0x0001;
 constexpr int axis_deadzone = 7000;
 
-std::array<SDL_GameController*, 4> controllers{};
+struct ControllerSlot {
+    SDL_GameController* controller = nullptr;
+    std::string device_path;
+};
+
+std::array<ControllerSlot, 4> controllers{};
 std::mutex controller_mutex;
 
 SDL_AudioDeviceID audio_device = 0;
@@ -49,10 +55,16 @@ float normalize_axis(Sint16 value) {
 }
 
 void close_disconnected_controllers() {
-    for (auto& controller : controllers) {
-        if (controller != nullptr && !SDL_GameControllerGetAttached(controller)) {
-            SDL_GameControllerClose(controller);
-            controller = nullptr;
+    for (size_t index = 0; index < controllers.size(); ++index) {
+        auto& slot = controllers[index];
+        if (slot.controller != nullptr &&
+            !SDL_GameControllerGetAttached(slot.controller)) {
+            std::printf(
+                "[input] Controller %zu disconnected: %s.\n",
+                index + 1,
+                SDL_GameControllerName(slot.controller));
+            SDL_GameControllerClose(slot.controller);
+            slot.controller = nullptr;
         }
     }
 }
@@ -66,10 +78,10 @@ void open_available_controllers() {
 
         SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(joystick);
         bool already_open = false;
-        for (SDL_GameController* controller : controllers) {
-            if (controller != nullptr &&
-                SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) ==
-                    instance) {
+        for (const auto& slot : controllers) {
+            if (slot.controller != nullptr &&
+                SDL_JoystickInstanceID(
+                    SDL_GameControllerGetJoystick(slot.controller)) == instance) {
                 already_open = true;
                 break;
             }
@@ -78,17 +90,55 @@ void open_available_controllers() {
             continue;
         }
 
-        auto slot = std::find(controllers.begin(), controllers.end(), nullptr);
+        SDL_GameController* opened = SDL_GameControllerOpen(joystick);
+        if (opened == nullptr) {
+            std::fprintf(
+                stderr,
+                "[input] Could not open controller: %s\n",
+                SDL_GetError());
+            continue;
+        }
+
+        const char* path = SDL_GameControllerPath(opened);
+        const std::string device_path = path != nullptr ? path : "";
+        auto slot = controllers.end();
+        if (!device_path.empty()) {
+            slot = std::find_if(
+                controllers.begin(),
+                controllers.end(),
+                [&device_path](const ControllerSlot& candidate) {
+                    return candidate.controller == nullptr &&
+                           candidate.device_path == device_path;
+                });
+        }
         if (slot == controllers.end()) {
+            slot = std::find_if(
+                controllers.begin(),
+                controllers.end(),
+                [](const ControllerSlot& candidate) {
+                    return candidate.controller == nullptr &&
+                           candidate.device_path.empty();
+                });
+        }
+        if (slot == controllers.end()) {
+            slot = std::find_if(
+                controllers.begin(),
+                controllers.end(),
+                [](const ControllerSlot& candidate) {
+                    return candidate.controller == nullptr;
+                });
+        }
+        if (slot == controllers.end()) {
+            SDL_GameControllerClose(opened);
             break;
         }
-        *slot = SDL_GameControllerOpen(joystick);
-        if (*slot != nullptr) {
-            std::printf(
-                "[input] Controller %zu connected: %s.\n",
-                static_cast<size_t>(slot - controllers.begin() + 1),
-                SDL_GameControllerName(*slot));
-        }
+
+        slot->controller = opened;
+        slot->device_path = device_path;
+        std::printf(
+            "[input] Controller %zu connected: %s.\n",
+            static_cast<size_t>(slot - controllers.begin() + 1),
+            SDL_GameControllerName(opened));
     }
 }
 
@@ -198,17 +248,20 @@ bool marioparty::platform::initialize() {
         std::scoped_lock lock{controller_mutex};
         open_available_controllers();
     }
+    std::puts(
+        "[input] Player 1 keyboard fallback active; gamepads use slots 1-4.");
     return true;
 }
 
 void marioparty::platform::shutdown() {
     {
         std::scoped_lock lock{controller_mutex};
-        for (auto& controller : controllers) {
-            if (controller != nullptr) {
-                SDL_GameControllerClose(controller);
-                controller = nullptr;
+        for (auto& slot : controllers) {
+            if (slot.controller != nullptr) {
+                SDL_GameControllerClose(slot.controller);
+                slot.controller = nullptr;
             }
+            slot.device_path.clear();
         }
     }
     {
@@ -250,9 +303,9 @@ bool marioparty::platform::get_input(
     float mapped_y = 0.0F;
     {
         std::scoped_lock lock{controller_mutex};
-        if (controllers[controller] != nullptr) {
+        if (controllers[controller].controller != nullptr) {
             map_gamepad(
-                controllers[controller],
+                controllers[controller].controller,
                 mapped_buttons,
                 mapped_x,
                 mapped_y);
@@ -275,9 +328,9 @@ void marioparty::platform::set_rumble(int controller, bool enabled) {
         return;
     }
     std::scoped_lock lock{controller_mutex};
-    if (controllers[controller] != nullptr) {
+    if (controllers[controller].controller != nullptr) {
         SDL_GameControllerRumble(
-            controllers[controller],
+            controllers[controller].controller,
             enabled ? 0xFFFF : 0,
             enabled ? 0xFFFF : 0,
             enabled ? 250 : 0);
@@ -290,7 +343,7 @@ marioparty::platform::get_connected_device_info(int controller) {
     bool gamepad = false;
     if (controller >= 0 && controller < static_cast<int>(controllers.size())) {
         std::scoped_lock lock{controller_mutex};
-        gamepad = controllers[controller] != nullptr;
+        gamepad = controllers[controller].controller != nullptr;
     }
     return {
         .connected_device =

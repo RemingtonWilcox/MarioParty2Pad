@@ -108,6 +108,11 @@ bindings. Player 1 also has a keyboard fallback: arrows for the stick,
 `X`/`Z`/`C` for A/B/Z, `Enter` for Start, `Q`/`E` for L/R, and
 `I`/`J`/`K`/`L` for the C buttons.
 
+Gamepads take player slots in connection order. If a controller briefly drops
+and reconnects, its Windows device path is used to restore the same slot when
+possible. Connect all controllers before choosing the number of human players
+for the clearest setup.
+
 ## Licensing boundary
 
 N64Recomp is MIT-licensed and N64ModernRuntime is GPL-3.0. The Mario Party
