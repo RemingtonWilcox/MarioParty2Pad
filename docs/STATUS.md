@@ -60,6 +60,12 @@ Date: 2026-07-29
   disconnected controller returns, with connection and disconnection logs.
 - Visual QA showed the rendered Mario Party opening scene and dialogue in the
   RT64 window.
+- Xcode 26.3 successfully compiled all 142 generated translation units and
+  N64ModernRuntime for a physical `iphoneos` arm64 target. The resulting
+  `libMarioPartyRecompiledCode.a` is a 9.5 MiB arm64 archive with 144 objects.
+- The pinned SLJIT Apple allocator needed a missing no-op write/execute guard
+  definition to compile for iOS. Live code mods remain unused; removing the
+  live-recompiler subsystem entirely is required before a distribution build.
 
 ## Current gate
 

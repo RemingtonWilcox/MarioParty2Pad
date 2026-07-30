@@ -30,6 +30,16 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and
 The physical-device path is tracked in
 [docs/IPADOS_PORT.md](docs/IPADOS_PORT.md).
 
+On a Mac with Xcode, compile the generated game/runtime core for a physical
+arm64 iOS device with:
+
+```sh
+scripts/Build-iOS-Core.sh
+```
+
+This produces a ROM-free `libMarioPartyRecompiledCode.a`. It does not yet build
+the app shell or an IPA.
+
 ## Required game input
 
 The project expects a legally acquired, unmodified, big-endian US Mario Party

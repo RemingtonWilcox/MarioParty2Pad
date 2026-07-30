@@ -1,0 +1,15 @@
+diff --git a/N64Recomp/lib/sljit/sljit_src/allocator_src/sljitExecAllocatorApple.c b/N64Recomp/lib/sljit/sljit_src/allocator_src/sljitExecAllocatorApple.c
+index 1d49fab..7bb3e44 100644
+--- a/N64Recomp/lib/sljit/sljit_src/allocator_src/sljitExecAllocatorApple.c
++++ b/N64Recomp/lib/sljit/sljit_src/allocator_src/sljitExecAllocatorApple.c
+@@ -112,6 +112,10 @@ static SLJIT_INLINE void apple_update_wx_flags(sljit_s32 enable_exec)
+ 
+ #endif /* TARGET_OS_OSX */
+ 
++#ifndef SLJIT_UPDATE_WX_FLAGS
++#define SLJIT_UPDATE_WX_FLAGS(from, to, enable_exec)
++#endif
++
+ static SLJIT_INLINE void* alloc_chunk(sljit_uw size)
+ {
+ 	void *retval;
