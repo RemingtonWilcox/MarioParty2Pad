@@ -19,5 +19,6 @@
 /dump.toml
 /data_dump.toml
 /runtime-data/
+/dist/
 /.vs/
 /.vscode/
