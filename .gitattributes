@@ -1,0 +1,10 @@
+* text=auto
+*.sh text eol=lf
+*.applescript text eol=lf
+*.mm text eol=lf
+*.cpp text eol=lf
+*.hpp text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

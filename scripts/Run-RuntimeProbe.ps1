@@ -6,16 +6,25 @@ param(
     [int]$Seconds = 10,
 
     [ValidateSet("Debug", "Release", "RelWithDebInfo")]
-    [string]$Configuration = "Release"
+    [string]$Configuration = "Release",
+
+    [ValidateSet("marioparty1", "marioparty2")]
+    [string]$Game = "marioparty1"
 )
 
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$executable = Join-Path $projectRoot "build\$Configuration\MarioPartyPad.exe"
+$executableName = if ($Game -eq "marioparty2") {
+    "MarioParty2Pad.exe"
+}
+else {
+    "MarioPartyPad.exe"
+}
+$executable = Join-Path $projectRoot "build\$Configuration\$executableName"
 $resolvedRom = (Resolve-Path -LiteralPath $RomPath).Path
 
 if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
-    throw "MarioPartyPad.exe was not found. Build target MarioPartyPad first."
+    throw "$executableName was not found. Build the matching target first."
 }
 
 Push-Location $projectRoot

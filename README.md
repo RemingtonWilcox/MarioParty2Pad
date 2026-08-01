@@ -1,141 +1,109 @@
-# PartyPad
+# MarioParty2Pad
 
-An experimental, ROM-free native port platform for the Nintendo 64 Mario
-Party games, targeting Windows and iPadOS. Mario Party 1 is the first working
-game module; Mario Party 2 Deluxe is now in bootstrap development.
+Mario Party 2 running as a native arm64 iPad app through
+ahead-of-time static recompilation, N64ModernRuntime, and RT64's Metal
+renderer.
 
-This is not an emulator configuration and it is not a HarkinianPad ROM swap.
-The plan is to statically recompile Mario Party's MIPS game code, run it
-against N64ModernRuntime, implement a renderer/platform shell, and then
-compile the same game code ahead-of-time for arm64 iPadOS.
+No ROM is included. The app asks you to select your own supported game on
+first launch, verifies it locally, and then starts automatically. The selected
+file is never uploaded.
 
-## Current status
+> **Developer-preview status:** the source and complete setup guide are public.
+> A public IPA is not posted yet because the upstream Mario Party 2
+> decompilation currently has no redistribution license. Do not download an
+> IPA claiming to be official unless it appears in this repository's Releases.
 
-- [x] Audited the Mario Party decomp and HarkinianPad architecture.
-- [x] Pinned the initial upstream revisions.
-- [x] Built N64Recomp and RSPRecomp on Windows.
-- [x] Built N64ModernRuntime on Windows with a small MSVC compatibility patch.
-- [x] Generate the matching Mario Party ELF from a clean US `.z64`.
-- [x] Produce Mario Party recompiled C and overlay metadata.
-- [x] Compile the generated game code into a native Windows static library.
-- [x] Reach native execution with a diagnostic Windows runtime shell.
-- [x] Submit the first Mario Party display lists and RSP tasks.
-- [x] Render Mario Party through RT64 in a desktop window.
-- [x] Recompile the audio RSP program and send native audio through SDL.
-- [x] Add keyboard and four-player SDL controller input.
-- [ ] Add the iPadOS app shell, Metal renderer, Files import, and touch input.
-- [ ] Build a ROM-free unsigned `.ipa` and validate it on physical hardware.
+## Install and play
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and
-[docs/STATUS.md](docs/STATUS.md) for exact revisions and verified results.
-The physical-device path is tracked in
-[docs/IPADOS_PORT.md](docs/IPADOS_PORT.md).
-The second-game plan and Harkinian-style feature roadmap are tracked in
-[docs/MARIO_PARTY_2_DELUXE.md](docs/MARIO_PARTY_2_DELUXE.md).
+You need an iPad running iPadOS 16 or later, a Mac or Windows PC,
+an Apple ID, and your own legally acquired unmodified **Mario Party 2 USA** ROM.
+The ROM may be a raw `.z64` file or a `.zip` containing that file.
 
-On a Mac with Xcode, compile the generated game/runtime core for a physical
-arm64 iOS device with:
+1. When an authorized unsigned preview IPA is available in this repository's
+   Releases, follow the [install guide](docs/INSTALL_IPA.md) to put it on your
+   device with AltStore Classic.
+2. Open **MarioParty2Pad**.
+3. Tap **Choose ROM** and select your `.z64` or `.zip` in Files.
+4. Wait a few seconds. A correct ROM is saved privately and the game starts.
 
-```sh
-scripts/Build-iOS-Core.sh
-```
+That is the complete game setup. You do not rename files, create folders,
+extract ZIPs, use a terminal, or enable JIT.
 
-This produces a ROM-free `libMarioPartyRecompiledCode.a`. It does not yet build
-the app shell or an IPA.
-
-## Required game input
-
-The project expects a legally acquired, unmodified, big-endian US Mario Party
-ROM whose SHA-1 is:
+The exact supported ROM SHA-1 is:
 
 ```text
-1159bd56730094bfc71be30113e1cfc8bacf34f3
+166eda1c05670d337e2c3f15a5db528ae1e5d6e3
 ```
 
-Validate a candidate without copying it into this repository:
+Do not ask for ROMs or links to game downloads.
 
-```powershell
-.\scripts\Test-MarioPartyRom.ps1 -RomPath "C:\path\to\Mario Party (USA).z64"
+## Controllers and multiplayer
+
+Pair controllers in **Settings → Bluetooth** before opening the app. Up to
+four SDL-compatible Bluetooth controllers receive independent player slots in
+connection order. Xbox, PlayStation, Switch-compatible, and MFi controllers
+should use iPadOS's standard controller support.
+
+The left stick is the N64 stick, the right stick is the C buttons, the left
+trigger is Z, the shoulder buttons are L/R, and the face buttons map to A/B.
+Open **Controllers** inside the app to see all four slots and live input.
+
+Physical four-controller gameplay remains a developer-preview verification
+item; tested controller models and reconnect behavior will be recorded in each
+release.
+
+## Updating without losing data
+
+Install a newer IPA over the existing app with the same Apple ID and AltStore.
+Do **not** delete the old app first. Deleting the app also deletes its private
+ROM and may delete its saves.
+
+Apps signed with an ordinary Apple ID expire after seven days. Leave AltServer
+running periodically or open AltStore → **My Apps** → **Refresh All** before
+expiration. Refreshing the signature does not erase the imported ROM or save.
+
+## What this is
+
+This is not streaming and it is not a conventional emulator frontend. The
+game's MIPS CPU code is translated ahead of time and compiled into the native
+app. N64ModernRuntime provides the console runtime behavior, RT64 translates
+the graphics workload to Metal, and SDL provides native audio and controller
+integration.
+
+The current iPad build includes:
+
+- native arm64 CPU code with no runtime CPU JIT;
+- RT64 Metal rendering at a fixed 4x internal resolution;
+- native audio with Mario Party 2 command-buffer lifetime fixes;
+- four independent Bluetooth-controller slots;
+- automatic `.z64` and `.zip` ROM import through Files;
+- exact local ROM validation before the one-shot runtime starts;
+- persistent app-container ROM, settings, and EEPROM storage;
+- an unsigned, ROM-free IPA packaging and audit pipeline.
+
+See [verified status](docs/STATUS.md) and the
+[architecture](docs/ARCHITECTURE.md) for engineering details.
+
+## Building and packaging
+
+Maintainers should use [BUILDING.md](docs/BUILDING.md). The short version on a
+prepared Mac is:
+
+```sh
+PARTYPAD_GAME=marioparty2 scripts/Package-iPad-Preview.sh
 ```
 
-ROMs, extracted assets, generated ROMs, and generated ELFs are ignored. They
-must not be committed or distributed.
+The packaging script builds a device-only arm64 app without signing, removes
+stale signing material, embeds rights and license notices, audits the payload
+for game data, creates the IPA, audits it again, and writes a SHA-256 file.
 
-## Rebuild the host tools
+## Rights and licensing
 
-```powershell
-.\scripts\Build-HostTools.ps1
-```
+Read [RIGHTS_AND_LICENSES.md](RIGHTS_AND_LICENSES.md) before sharing any build.
+The Mario Party 2 matching-decompilation repository currently has no license
+grant. A technically ROM-free package is not automatically cleared for public
+redistribution. Public release requires upstream permission or qualified
+legal review and full compliance with N64ModernRuntime's GPL-3.0 obligations.
 
-The upstream source checkouts currently live under `upstream/` and are
-intentionally ignored. The script reapplies our tracked compatibility patch
-when necessary. The Windows renderer also uses the recursively initialized
-RT64 checkout at `upstream/Zelda64Recomp/lib/rt64`.
-
-Regenerate the CPU and audio-RSP sources after the matching ELF exists:
-
-```powershell
-.\scripts\Generate-RecompiledCode.ps1 `
-    -RomPath "C:\path\to\Mario Party (USA).z64"
-```
-
-## Build and play on Windows
-
-After the matching ELF and recompiler output exist under `generated/`:
-
-```powershell
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --target MarioPartyPad -j 8
-```
-
-The verified outputs are `build/Release/MarioPartyRecompiledCode.lib` and
-`build/Release/MarioPartyPad.exe`.
-
-After the ROM has been validated and privately copied to
-`runtime-data/marioparty.us.z64`, launch the game by double-clicking
-`build/Release/MarioPartyPad.exe` or run:
-
-```powershell
-.\build\Release\MarioPartyPad.exe
-```
-
-The executable finds the private ROM relative to either the project or itself,
-so it does not depend on the terminal's current directory. EEPROM progress is
-kept in `runtime-data/saves/marioparty.us.bin`.
-
-Run a bounded diagnostic session with:
-
-```powershell
-.\scripts\Run-RuntimeProbe.ps1 `
-    -RomPath ".\roms\Mario Party (USA).z64" `
-    -Seconds 10
-```
-
-The probe validates and privately copies the ROM, starts the recompiled game,
-and reports runtime milestones. A verified Release run renders the intro
-through RT64, executes hundreds of recompiled audio tasks, and queues native
-stereo audio through SDL.
-
-Controller support accepts up to four SDL-compatible gamepads. The left stick
-is the N64 stick, the right stick is the C buttons, the left trigger is Z,
-shoulders are L/R, and the face buttons map to A/B plus extra C-up/C-down
-bindings. Player 1 also has a keyboard fallback: arrows for the stick,
-`X`/`Z`/`C` for A/B/Z, `Enter` for Start, `Q`/`E` for L/R, and
-`I`/`J`/`K`/`L` for the C buttons.
-
-Gamepads take player slots in connection order. If a controller briefly drops
-and reconnects, its Windows device path is used to restore the same slot when
-possible. Connect all controllers before choosing the number of human players
-for the clearest setup.
-
-## Licensing boundary
-
-N64Recomp is MIT-licensed and N64ModernRuntime is GPL-3.0. The Mario Party
-decomp currently has no repository license, so public redistribution of its
-code is not assumed to be permitted. HarkinianPad's original integration code
-is all-rights-reserved. We can study its architecture, but this project must
-write its own implementation unless explicit permission or a compatible
-license is obtained.
-
-Mario Party, Nintendo 64, iPad, and related marks belong to their respective
-owners. No Nintendo game data is included.
+This project is unofficial and is not affiliated with or endorsed by Nintendo,
+Hudson Soft, Konami, Apple, or the upstream projects.

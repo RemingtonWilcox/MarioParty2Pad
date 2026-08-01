@@ -1,0 +1,22 @@
+name: Source safety
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check shell syntax
+        run: bash -n scripts/*.sh
+      - name: Reject private game data and credentials
+        run: bash scripts/Check-Repo-Safety.sh
+      - name: Check patch whitespace
+        run: git diff --check HEAD^

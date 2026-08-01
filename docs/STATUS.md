@@ -1,6 +1,6 @@
 # Verified status
 
-Date: 2026-07-29
+Date: 2026-08-01
 
 ## Pinned upstream revisions
 
@@ -124,3 +124,41 @@ four-player input assignment, and EEPROM save persistence on the iPad.
   RT64 Metal artifacts can be compared against the desktop backend.
 - The next gate is a physical two-to-four-controller test and a captured
   reproduction of the map-selection/star-location audio and graphics artifacts.
+
+## Developer-preview distribution work
+
+- The iPad shell no longer starts its one-shot runtime before validating game
+  input. A first-launch UIKit screen opens Apple's Files picker, accepts either
+  a raw `.z64` or a ZIP, locates a 32 MiB candidate inside the archive, verifies
+  the exact Mario Party 2 USA SHA-1, and only then persists and launches it.
+- Imports use a validated staging file and atomic replacement. A wrong game,
+  wrong revision, unreadable provider file, oversized input, or ZIP without the
+  supported ROM cannot overwrite a valid installed ROM.
+- Existing validated ROMs still boot automatically. Imported ROMs are excluded
+  from iCloud backup and remain inside the Files-visible app container with
+  settings and EEPROM data.
+- The target is now explicitly iPad-only and includes an original app icon,
+  versioned build metadata, an empty-data-collection privacy manifest, and the
+  existing fullscreen/drawable synchronization fixes.
+- `Package-iPad-Preview.sh` builds an unsigned generic-device app, strips stale
+  signing state, embeds the scoped rights notice and discovered dependency
+  licenses, creates an IPA, audits it, and writes a SHA-256 sidecar.
+- `Audit-iPad-Package.sh` rejects Simulator/non-arm64 products, non-iPad
+  products, signing material, ROM-like files, and known supported-ROM hashes.
+- Windows MP2 was rebuilt after these shared build changes. A fresh 12-second
+  regression processed 902 display lists and 710 other RSP tasks cleanly.
+- Xcode compiled the new UIKit importer from a clean generic-device build. The
+  resulting 0.1.0 preview IPA is arm64, iPad-only, unsigned, and 19 MiB
+  uncompressed; both the app and final IPA passed the package audit with 58
+  embedded third-party license files and no game/signing data.
+- A deliberate negative-package test inserted a ROM into a temporary unpacked
+  IPA. The release audit rejected that exact file, and the temporary test tree
+  was removed afterward.
+- A separately identified signed import-test build installed on the physical
+  iPad without replacing the working app. Its clean first-launch screen and
+  Files-based **Choose ROM** flow were confirmed manually.
+- Remaining technical acceptance items are raw/ZIP import, wrong-ROM
+  preservation, in-place update, representative gameplay, and multi-controller
+  testing on the physical iPad.
+- Public distribution remains blocked by the unlicensed Mario Party 2 decomp
+  and corresponding-source review described in `RIGHTS_AND_LICENSES.md`.

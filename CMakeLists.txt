@@ -118,6 +118,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     set(MARIO_PARTY_PAD_DEVELOPMENT_TEAM
         ""
         CACHE STRING "Apple Developer team used to sign the iPad app")
+    set(MARIO_PARTY_PAD_VERSION "0.1.0"
+        CACHE STRING "Short version for the iPad app")
+    set(MARIO_PARTY_PAD_BUILD_NUMBER "1"
+        CACHE STRING "Build number for the iPad app")
 
     add_executable(MarioPartyPadIOS MACOSX_BUNDLE
         src/ios/main.mm
@@ -128,7 +132,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
         src/runtime/audio_task_bridge.cpp
         src/runtime/register_overlays.cpp
         src/runtime/runtime_bridges.cpp
+        assets/AppIcon.xcassets
+        src/ios/PrivacyInfo.xcprivacy
     )
+    set_source_files_properties(assets/AppIcon.xcassets PROPERTIES
+        MACOSX_PACKAGE_LOCATION Resources)
+    set_source_files_properties(src/ios/PrivacyInfo.xcprivacy PROPERTIES
+        MACOSX_PACKAGE_LOCATION Resources)
 
     add_library(MarioPartyHuPrcIOS STATIC
         src/runtime/arm64_context.S
@@ -154,6 +164,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/N64Recomp/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/ultramodern/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/librecomp/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/upstream/N64ModernRuntime/thirdparty/miniz"
         "${RT64_SOURCE_DIR}/src"
         "${RT64_SOURCE_DIR}/src/contrib"
         "${RT64_SOURCE_DIR}/src/contrib/D3D12MemoryAllocator/include"
@@ -173,6 +184,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
         SDL2::SDL2-static
         "-framework UIKit"
         "-framework Foundation"
+        "-framework UniformTypeIdentifiers"
     )
 
     set_target_properties(MarioPartyPadIOS PROPERTIES
@@ -186,7 +198,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
             "${MARIO_PARTY_PAD_DEVELOPMENT_TEAM}"
         XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
             "${MARIO_PARTY_PAD_BUNDLE_ID}"
-        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+        XCODE_ATTRIBUTE_MARKETING_VERSION
+            "${MARIO_PARTY_PAD_VERSION}"
+        XCODE_ATTRIBUTE_CURRENT_PROJECT_VERSION
+            "${MARIO_PARTY_PAD_BUILD_NUMBER}"
+        XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon"
+        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "2"
         XCODE_ATTRIBUTE_SUPPORTS_MACCATALYST "NO"
         XCODE_ATTRIBUTE_INSTALL_PATH "$(LOCAL_APPS_DIR)"
         XCODE_ATTRIBUTE_SKIP_INSTALL "NO"
